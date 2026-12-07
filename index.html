@@ -74,7 +74,10 @@ table.rg td.kd{white-space:normal;min-width:150px;max-width:190px;vertical-align
 table.rg td.ty{text-align:center;font-weight:600}
 table.rg tr.dead td{background:#fee4e2!important;color:#7a271a;border-top:1px solid #f04438;border-bottom:1px solid #f04438}
 table.rg tr.dead td.dn{box-shadow:inset 7px 0 0 #b42318;font-weight:800;padding-left:16px;color:#b42318;background:#fecdca!important}table.rg tr.dead td.dn a,table.rg tr.dead td.dn *{color:#b42318}
-.chip.dead{background:#b42318;color:#fff}
+.chip.dead{background:#b42318;color:#fff}.chip.Rep{background:#e3ecfb;color:#1e5fc8}
+.mvw .gl{display:block;text-align:left;font-size:12px;font-weight:700;color:#13286b;text-transform:uppercase;letter-spacing:.5px;margin:12px 0 0}
+.mvw .gi{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:12px;font-size:17px;border:1px solid #b8c4d9;border-radius:10px;background:#fff;color:#1b1f24;font-family:inherit}
+.mvw .gerr{color:#b42318;font-size:14px;min-height:18px;margin-top:10px;font-weight:600}
 .dx{color:#c0261a;font-weight:700}.dx small{display:none}.dn-d,.dn-d a{color:#c0261a!important;font-weight:700}
 @media print{.dx,.dn-d,.dn-d a{color:#c0261a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .ln{border:1px solid var(--bd);border-radius:10px;padding:10px;margin-top:10px;background:color-mix(in srgb,var(--ac) 4%,#fff)}
@@ -259,10 +262,11 @@ document.addEventListener('DOMContentLoaded',pxInst);
 <div class="instbox" id="inst_gate"></div>
 <div id="g_mem">
  <label class="gl" for="g_p">Phone number (the one the welfare group registered)</label><input class="gi" id="g_p" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 0712 345 678">
- <label class="gl" for="g_u">Make a PIN (4 numbers)</label><input class="gi" id="g_u" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 numbers">
+ <label class="gl" for="g_u">Your PIN (4 numbers) – make one if you have none</label><input class="gi" id="g_u" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 numbers">
  <label class="gl" for="g_u2">Type the PIN again</label><input class="gi" id="g_u2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 numbers">
  <button class="gb" id="g_go">Sign in</button>
  <div class="gerr" id="g_e"></div>
+ <button class="gb" type="button" style="background:#fff;color:#0b6b3a;border:2px solid #0b6b3a;margin-top:10px" onclick="repView('other')">Pay for a member (no sign-in needed)</button>
  <p class="gnote">For registered members only. You stay signed in on this phone until you sign out. One phone per number. You will see only your own welfare records.</p>
 </div>
 
@@ -300,10 +304,11 @@ async function getData(){var r=await fetch('member-data.json',{cache:'no-cache'}
 async function svc(body){var u=(function(){try{return localStorage.getItem('pwt_svc')||''}catch(_){return ''}})();if(!u)throw 'nosvc';
  var r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'});return r.json()}
 function saved(){try{return JSON.parse(localStorage.getItem(SK)||'null')}catch(_){return null}}
-function forget(msg){try{localStorage.removeItem(SK);localStorage.removeItem('pwt_cache')}catch(_){}window.MEM=null;gate.style.display='flex';$e('v').innerHTML='';$e('g_e').textContent=msg||''}
+function forget(msg){try{localStorage.removeItem(SK);localStorage.removeItem('pwt_cache')}catch(_){}window.MEM=null;ADM=null;gate.style.display='flex';$e('v').innerHTML='';$e('g_e').textContent=msg||''}
 async function show(S,D){var ent=D.e[S.id];if(!ent)throw 'norec';var x=await dec(await rawKey(S.k),ent),g=await dec(await rawKey(S.gk),D.g);
- try{localStorage.setItem('pwt_cache',JSON.stringify({r:x.r,g:g,at:D.at}))}catch(_){}
- window.MEM=S;gate.style.display='none';memView(x.r,g,D.at)}
+ ADM=null;if(x.ak&&D.a){try{ADM=await dec(await rawKey(x.ak),D.a);ADM.at=D.at}catch(_){ADM=null}}
+ try{localStorage.setItem('pwt_cache',JSON.stringify({r:x.r,g:g,at:D.at,adm:ADM}))}catch(_){}
+ window.MEM=S;gate.style.display='none';memView(x.r,g,D.at);loadMyPays()}
 // SIGN IN: the registered number + a PIN the member makes. One sign-in per number (the service refuses another phone).
 async function memLogin(){if(busy)return;
  var e=$e('g_e'),p=wn($e('g_p').value),pin=$e('g_u').value.replace(/\D/g,''),pin2=$e('g_u2').value.replace(/\D/g,'');
@@ -318,19 +323,19 @@ async function memLogin(){if(busy)return;
   e.textContent='';await show(S,D)}
  catch(err){e.textContent=err==='nodata'?'Member records could not be loaded. Connect to the internet and try again.':err==='nosvc'?'The members’ app is not ready yet. Please tell the welfare treasurer.'
   :err==='no-match'?'This number is not registered with the welfare group. Check it, or ask the treasurer.':err==='in-use'?'This number is already signed in on another phone. If that is not you, tell the treasurer – they will remove that sign-in.'
-  :err==='too-many'?'Too many tries. Wait a few minutes and try again.':err==='norec'?'Your record is being updated. Try again in a few minutes.':'Could not sign in. Check the internet and try again.'}
+  :err==='wrong-pin'?'This number already has a PIN (it may have been made when a payment was reported for you). Type that PIN in both boxes. Forgotten? Ask the treasurer to reset it.':err==='too-many'?'Too many tries. Wait a few minutes and try again.':err==='norec'?'Your record is being updated. Try again in a few minutes.':'Could not sign in. Check the internet and try again.'}
  finally{busy=false;$e('g_go').disabled=false}}
 $e('g_go').onclick=memLogin;$e('g_u2').onkeydown=function(ev){if(ev.key==='Enter')memLogin()};
 // OPEN: the saved sign-in opens straight away (offline too); online, the service confirms this phone is still signed in
 async function reopen(){var S=saved();if(!S)return false;
- try{var c=JSON.parse(localStorage.getItem('pwt_cache')||'null');if(c){window.MEM=S;gate.style.display='none';memView(c.r,c.g,c.at)}}catch(_){}
+ try{var c=JSON.parse(localStorage.getItem('pwt_cache')||'null');if(c){window.MEM=S;ADM=c.adm||null;gate.style.display='none';memView(c.r,c.g,c.at)}}catch(_){}
  try{var D=await getData(),j=await svc({action:'check',ph:S.ph,did:DID});
   if(j.error==='signed-out'){forget('You were signed out by the welfare treasurer. Sign in again with your number and a new PIN.');return true}
   if(j.ok){S.id=j.id;S.k=j.k;S.gk=j.gk;try{localStorage.setItem(SK,JSON.stringify(S))}catch(_){}await show(S,D)}}
  catch(err){if(!window.MEM)forget('Connect to the internet to open your records.')}
  return true}
 window.mRefresh=function(){reopen()};
-window.mLogout=function(){var p=prompt('Sign out: type your 4-number PIN. Your number then becomes free to sign in on another phone.');if(p==null)return;
+window.mLogout=function(){var p=prompt('Sign out: type your 4-number PIN. Keep your PIN: you use it to sign in again (on this or another phone) and to report payments.');if(p==null)return;
  var S=saved();if(!S){forget();return}
  svc({action:'signout',ph:S.ph,did:DID,pin:String(p).replace(/\D/g,'')}).then(function(j){if(j.ok){forget('You have signed out.')}else alert(j.error==='wrong-pin'?'That is not your PIN.':j.error==='too-many'?'Too many tries. Wait an hour.':'Could not sign out. Try again.')})
  .catch(function(){alert('You need the internet to sign out.')})};
@@ -346,7 +351,7 @@ window.pxCopy=function(b){var v=b.getAttribute('data-c'),o=b.getAttribute('data-
  function ok(){b.textContent='Copied \u2713';setTimeout(function(){b.textContent=o},1600)}
  function fb(){var t=document.createElement('textarea');t.value=v;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){prompt('Copy this:',v)}document.body.removeChild(t)}
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(ok,fb)}else fb()};
-function memView(r,g,at){
+function memView(r,g,at){MYR={r:r,g:g,at:at};VIEW='';
  var R=document.documentElement.style;R.setProperty('--ac','#1e5fc8');R.setProperty('--ac2','#13286b');R.setProperty('--soft','#eaf1fb');
  document.querySelector('header').innerHTML='<img class="logo" src="logo.png" alt=""><div class="t"><b>Prepfix Welfare Toolkit</b><b>'+esc(g.grp||GRP)+'</b><span>My welfare records</span></div>';
  document.querySelector('.tabbar').style.display='none';
@@ -367,7 +372,7 @@ function memView(r,g,at){
   if(isNaN(bt)||Date.now()-bt<30*864e5)ban='<div class="card mban"><div class="k">In loving memory of</div><div class="n">\u2020 '+esc(bx.dn)+'</div>'+(bx.bd?'<div class="b">Burial: <b>'+esc(mdate(bx.bd))+'</b></div>':'')+'<div class="m">'+esc(mtext(bx,bi))+'</div></div>';else bi=-1}
  function memNote(x,i){return ''}
  var rows=r.rows.map(function(x,i){return '<tr><td>'+(x.dn?'<span class="dx">\u2020 </span>':'')+esc(x.n)+(x.d?' <span class="mu">'+esc(x.d)+'</span>':'')+(x.no&&x.no.length?'<div class="mu">'+x.no.map(esc).join('; ')+'</div>':'')+memNote(x,i)+'</td><td class="r">'+(x.s=='Bereaved'?'-':fmt(x.e))+'</td><td class="r">'+(x.p?fmt(x.p):'-')+'</td><td class="r '+(x.b?'bad':'')+'">'+(x.b?fmt(x.b):x.x?'+'+fmt(x.x)+' extra':'-')+'</td><td><span class="chip '+x.s+'">'+LBL[x.s]+'</span></td></tr>'}).join('')||'<tr><td colspan="5" class="mu">No cases yet.</td></tr>';
- var tx=r.tx.length?'<div class="card sc"><b>My paybill payments (account '+esc(r.u)+')</b><table style="margin-top:6px"><tr><th>Date</th><th>Reference</th><th class="r">Amount (KES)</th></tr>'+r.tx.map(function(t){return '<tr><td>'+esc(t.d)+'</td><td>'+esc(t.r)+'</td><td class="r">'+fmt(t.a)+'</td></tr>'}).join('')+'</table></div>':'';
+ var tx=r.tx.length?'<div class="card sc"><b>My payments</b><table style="margin-top:6px"><tr><th>Date</th><th>Reference</th><th class="r">Amount (KES)</th></tr>'+r.tx.map(function(t){return '<tr><td>'+esc(t.d)+'</td><td>'+esc(t.r)+'</td><td class="r">'+fmt(t.a)+'</td></tr>'}).join('')+'</table></div>':'';
  var ppl=r.people.map(function(m){var ben=m.ben.map(function(b){return '<tr><td class="mu">'+esc(b.l)+'</td><td>'+(b.x?'<span class="dx">† '+esc(b.n)+'</span> <span class="mu">(deceased)</span>':esc(b.n))+'</td></tr>'}).join('');
   return '<div class="card mper"><div class="row" style="justify-content:space-between;margin-bottom:4px"><b class="'+(m.dd?'dn-d':'')+'">'+(m.dd?'† ':'')+esc(m.n)+'</b>'+(m.dd?'<span class="chip dead">DECEASED †</span>':'<span class="chip Paid">Active</span>')+'</div><table>'
   +'<tr><td class="mu">Role</td><td>'+esc(m.ro)+'</td></tr><tr><td class="mu">Unit no.</td><td>'+esc(r.u)+'</td></tr><tr><td class="mu">Phone</td><td>'+(esc(m.p)||'-')+'</td></tr>'
@@ -383,14 +388,158 @@ function memView(r,g,at){
  var v=$e('v');v.style.maxWidth='860px';
  v.innerHTML='<div class="mvw"><div class="card mwel"><div class="row" style="justify-content:space-between;margin:0"><div><div class="mu">Welcome</div><h2>'+who+'</h2><div class="mu">Unit '+esc(r.u)+' · '+(r.fam?'Family (couple counted as one)':'Individual')+(asat?' · Records as at '+esc(asat):'')+'</div></div>'
   +'<div class="row noprint" style="margin:0"><button onclick="mRefresh()">Refresh</button><button onclick="print()">Print</button><button onclick="mLogout()">Sign out</button></div></div></div>'
-  +big
+  +admBar()+payCard(r,g)+big
   +'<div class="kp"><div>Total contributed<b>KES '+fmt(r.tot)+'</b></div><div>Cases contributed to<b>'+r.cnt+' of '+r.due+'</b></div><div>Outstanding<b class="'+(r.out?'bad':'')+'">KES '+fmt(r.out)+'</b></div><div>Registration fee<b style="font-size:15px">'+fee+'</b></div></div>'
   +pay
   +'<div class="card sc"><b>My contributions per case</b><table style="margin-top:6px"><tr><th>Case</th><th class="r">Expected</th><th class="r">Paid</th><th class="r">Balance</th><th>Status</th></tr>'+rows
   +'<tr><td><b>Total</b></td><td class="r"><b>'+fmt(r.rows.reduce(function(a,x){return a+x.e},0))+'</b></td><td class="r"><b>'+fmt(r.tot)+'</b></td><td class="r '+(r.out?'bad':'')+'"><b>'+(r.out?fmt(r.out):'-')+'</b></td><td></td></tr></table></div>'
-  +tx+'<div class="card"><b>My details</b></div>'+ppl+grp
+  +txCard(r)+'<div class="card"><b>My details</b></div>'+ppl+grp
   +'<p class="mu">Only you can see this page. Bereaved families are exempt from their own case. If anything here looks wrong, contact the welfare treasurer.</p></div>';
  document.querySelector('main').scrollTop=0}
+
+
+/* ---------- paying: the current case and its due date; reporting a payment (own number, or another member's number + PIN) ---------- */
+var MYP=[],VIEW='';
+function curCase(g){var C=(g&&g.cases)||[];return C.length?C[C.length-1]:null}
+function dueStr(d,long){if(!d)return'';var x=new Date(d+'T00:00:00');if(isNaN(x))return d;var n=Math.round((x-new Date(new Date().toDateString()))/864e5);
+ return x.toLocaleDateString('en-KE',{weekday:long?'long':'short',day:'numeric',month:long?'long':'short'})+(n>1?' ('+n+' days left)':n===1?' (tomorrow)':n===0?' (today)':' (passed)')}
+function pubCodes(r){var s={};(r&&r.tx||[]).forEach(function(t){s[t.r]=1});return s}
+function payCard(r,g){var c=curCase(g);if(!c)return'';var ix=(g.cases||[]).length-1,row=r.rows[ix]||{},pc=pubCodes(r);
+ var live=MYP.filter(function(p){return !pc[p.code]&&(p.cs==c.id||!p.cs)});
+ var st=row.s=='Bereaved'?'<div class="mu">Your family is bereaved in this case: you are exempt.</div>'
+  :row.s=='Paid'?'<div style="color:#0b6b3a;font-weight:700;font-size:17px">✔ Paid – thank you</div>'
+  :live.length?'<div style="color:#1e5fc8;font-weight:700;font-size:17px">✔ Payment reported ('+esc(live.map(function(p){return p.code}).join(', '))+')</div><div class="mu">The treasurer will confirm it with the bank statement.</div>'
+  :'<div class="bad" style="font-weight:700;font-size:17px">Not yet paid'+(row.p?' (KES '+n0(row.p)+' so far)':'')+'</div><div class="mu">Pay through M-Pesa, then press "I have paid" below.</div>';
+ return '<div class="card" style="border-left:6px solid #0b6b3a"><div class="mu">Current case</div><div style="font-size:19px;font-weight:800;margin:2px 0">'+esc(c.n)+'</div>'
+  +'<div>KES <b>'+n0(c.a)+'</b> per family'+(c.dd?' · pay by <b>'+esc(dueStr(c.dd))+'</b>':'')+'</div>'
+  +(g.pb?'<div class="mu" style="margin:4px 0">Paybill <b>'+esc(g.pb)+'</b> · Account <b>'+esc(g.acc||r.u)+'</b></div>':'')
+  +'<div style="margin:8px 0">'+st+'</div>'
+  +'<div class="row noprint" style="margin:6px 0 0">'+(row.s!='Paid'&&row.s!='Bereaved'?'<button class="p" onclick="repView(\'self\')">I have paid – report it</button>':'')+'<button onclick="repView(\'other\')">Pay for another member</button></div></div>'}
+// read the M-Pesa confirmation message: code, amount, date, account
+function readSms(t){t=String(t||'');var o={};var m=t.match(/\b([A-Z0-9]{10})\b\s*(?:Confirmed|confirmed)/)||t.match(/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])([A-Z0-9]{10})\b/);if(m)o.code=m[1];
+ m=t.match(/K(?:sh|es)\.?\s*([\d,]+(?:\.\d{1,2})?)/i);if(m)o.a=+m[1].replace(/,/g,'');
+ m=t.match(/\bon\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})/i);if(m){var y=m[3].length==2?'20'+m[3]:m[3];o.dt=y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2)}
+ m=t.match(/account\s*(?:no\.?|number)?\s*:?\s*([A-Za-z0-9\-]+)/i);if(m)o.acc=m[1];return o}
+var RG=null;
+window.repView=function(mode,g){g=g||(MYR&&MYR.g)||null;RG=g;VIEW='rep';var c=curCase(g),self=mode=='self',S=saved();
+ var cs=g&&g.cases&&g.cases.length?'<label class="gl">Which case is this payment for?</label><select class="gi" id="r_cs">'+g.cases.map(function(x,i){return '<option value="'+x.id+'" '+(i==g.cases.length-1?'selected':'')+'>'+esc(x.n)+' (KES '+n0(x.a)+')</option>'}).join('')+'</select>':'<div class="mu" style="margin:8px 0">The payment is recorded for the current case.</div>';
+ var who=self?'<div class="mu" style="margin-bottom:8px">For: <b>'+esc((MYR&&MYR.r&&MYR.r.names||[]).join(' & ')||'my family')+'</b></div>'
+  :'<div class="mu" style="margin-bottom:8px">For a member who has no smartphone, or anyone you are paying for. You need <b>their registered phone number</b> and <b>their 4-number PIN</b>.</div>'
+  +'<label class="gl">Their registered phone number</label><input class="gi" id="r_p" type="tel" inputmode="tel" placeholder="e.g. 0712 345 678">'
+  +'<label class="gl">Their PIN (4 numbers)</label><input class="gi" id="r_pin" type="password" inputmode="numeric" maxlength="4" placeholder="4 numbers">'
+  +'<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="r_mk" onchange="document.getElementById(\'r_pin2w\').style.display=this.checked?\'\':\'none\'"> They have no PIN yet: make one now (they keep it)</label>'
+  +'<div id="r_pin2w" style="display:none"><label class="gl">Type the new PIN again</label><input class="gi" id="r_pin2" type="password" inputmode="numeric" maxlength="4" placeholder="4 numbers"></div>';
+ var html='<div class="mvw"><div class="card"><div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">'+(self?'Report my payment':'Pay for another member')+'</h2><button onclick="repBack()">Back</button></div></div>'
+  +(c?'<div class="card"><b>'+esc(c.n)+'</b> · KES '+n0(c.a)+' per family'+(c.dd?' · pay by '+esc(dueStr(c.dd)):'')+'</div>':'')
+  +'<div class="card"><div class="mu" style="margin-bottom:8px">1. Pay through M-Pesa: <b>Lipa na M-Pesa > Pay Bill</b>, business number <b>'+esc((g&&g.pb)||'880100')+'</b>, account <b>'+esc((g&&g.acc)||'705712')+'</b>.<br>2. When the M-Pesa message arrives, copy it and paste it below.</div>'
+  +who+'<label class="gl">Paste the M-Pesa message</label><textarea class="gi" id="r_sms" rows="4" style="height:auto" placeholder="e.g. UKQ1G3QPAZ Confirmed. Ksh500.00 sent to NCBA … for account 705712 on 4/12/26 …" oninput="repRead()"></textarea>'
+  +'<label class="gl">M-Pesa code</label><input class="gi" id="r_code" maxlength="10" style="text-transform:uppercase" placeholder="10 letters and numbers, e.g. UKQ1G3QPAZ">'
+  +'<label class="gl">Amount paid (KES)</label><input class="gi" id="r_a" type="number" inputmode="decimal" value="'+(c?c.a:'')+'">'
+  +'<label class="gl">Date paid</label><input class="gi" id="r_dt" type="date" value="'+new Date().toISOString().slice(0,10)+'">'
+  +'<div id="r_w" class="bad" style="margin-top:6px"></div>'+cs
+  +'<button class="p" id="r_go" style="width:100%;font-size:17px;padding:13px;margin-top:12px" onclick="repSend(\''+mode+'\')">Report the payment</button><div class="gerr" id="r_e"></div></div>'
+  +'<p class="mu">The treasurer confirms every payment with the bank statement. Reporting a payment that was not made is not allowed.</p></div>';
+ gate.style.display='none';$e('v').innerHTML=html;document.querySelector('main').scrollTop=0};
+window.repRead=function(){var o=readSms($e('r_sms').value),g=RG,w='';
+ if(o.code)$e('r_code').value=o.code;if(o.a)$e('r_a').value=o.a;if(o.dt)$e('r_dt').value=o.dt;
+ if(o.acc&&g&&g.acc&&String(o.acc).toUpperCase()!=String(g.acc).toUpperCase())w='This message is for account '+o.acc+', not the welfare account '+g.acc+'. Check that you paid the welfare.';
+ $e('r_w').textContent=w};
+window.repBack=function(){VIEW='';if(MYR&&window.MEM)memView(MYR.r,MYR.g,MYR.at);else{$e('v').innerHTML='';gate.style.display='flex'}};
+var RERR={'no-match':'This phone number is not registered with the welfare group.','wrong-pin':'That PIN is not right for this number.','need-pin':'Type the member\'s 4-number PIN.',
+ 'make-pin':'This member has no PIN yet. Tick "They have no PIN yet", make a 4-number PIN with them, and type it twice.','code':'The M-Pesa code must be 10 letters and numbers (e.g. UKQ1G3QPAZ).',
+ 'amount':'Enter the amount paid.','code-used':'This M-Pesa code was already reported for another member. Each payment can only be reported once.','too-many':'Too many tries. Wait a while and try again.'};
+window.repSend=async function(mode){if(busy)return;var e=$e('r_e'),code=$e('r_code').value.toUpperCase().replace(/[^A-Z0-9]/g,''),a=+$e('r_a').value,dt=$e('r_dt').value,csel=$e('r_cs'),cs=csel?+csel.value:0,S=saved();
+ if(!/^[A-Z0-9]{10}$/.test(code)){e.textContent=RERR.code;return}
+ if(!(a>0)){e.textContent=RERR.amount;return}
+ var body={action:'report',code:code,a:a,dt:dt,cs:cs,msg:$e('r_sms').value.slice(0,300),did:DID},who='';
+ if(mode=='self'){if(!S){e.textContent='Sign in first.';return}body.ph=S.ph;who='your family'}
+ else{var p=wn($e('r_p').value),pin=$e('r_pin').value.replace(/\D/g,''),mk=$e('r_mk').checked;
+  if(!p){e.textContent='Enter the member\'s registered phone number, e.g. 0712 345 678.';return}
+  if(pin.length!==4){e.textContent='Type the member\'s 4-number PIN.';return}
+  if(mk&&pin!==$e('r_pin2').value.replace(/\D/g,'')){e.textContent='The two PINs are not the same.';return}
+  if(S&&p===S.p){mode='self';body.ph=S.ph}else{body.ph=await phc(p);body.pin=pin;if(mk)body.make=1}}
+ busy=true;$e('r_go').disabled=true;e.textContent='Sending…';
+ try{try{if(!localStorage.getItem('pwt_svc'))await getData()}catch(_){}
+  var j=await svc(body);if(j.error)throw j.error;
+  if(mode=='self'&&S)MYP.push({code:code,a:a,dt:dt,cs:cs,at:new Date().toISOString(),by:'Own phone'});
+  $e('v').innerHTML='<div class="mvw"><div class="card" style="border-left:6px solid #0b6b3a"><h2 style="color:#0b6b3a;margin-top:0">✔ Payment reported</h2><div style="font-size:16px;line-height:1.6">KES <b>'+n0(a)+'</b> · M-Pesa code <b>'+esc(code)+'</b><br>For: <b>'+esc(j.name||who)+'</b>'+(j.dup?'<br><span class="mu">(It had already been reported.)</span>':'')+(j.made?'<br>A PIN was made for this member. Tell them the PIN privately: they use it to sign in.':'')+'</div><div class="mu" style="margin-top:8px">The treasurer sees it at once and confirms it with the bank statement.</div>'
+   +'<div class="row" style="margin-top:12px"><button class="p" onclick="repBack()">Done</button><button onclick="repView(\'other\')">Report another payment</button></div></div></div>'}
+ catch(err){e.textContent=RERR[err]||(err==='nosvc'?'The app is not ready yet. Tell the treasurer.':'Could not send. Check the internet and try again.')}
+ finally{busy=false;var b=$e('r_go');if(b)b.disabled=false}};
+async function loadMyPays(){var S=saved();if(!S)return;try{var j=await svc({action:'mypays',ph:S.ph,did:DID});if(j&&j.pays){var a=JSON.stringify(MYP);MYP=j.pays;if(JSON.stringify(MYP)!==a&&VIEW===''&&MYR&&window.MEM)memView(MYR.r,MYR.g,MYR.at)}}catch(_){}}
+function myTx(r){var pc=pubCodes(r),L=(r.tx||[]).map(function(t){return{d:t.d,r:t.r,a:t.a,s:t.s,c:t.c||''}});
+ MYP.forEach(function(p){if(!pc[p.code])L.push({d:p.dt||String(p.at).slice(0,10),r:p.code,a:p.a,s:'new',c:''})});
+ return L.sort(function(a,b){return String(b.d).localeCompare(String(a.d))})}
+var TXS={bank:'Confirmed (bank)','app-ok':'Confirmed (bank)',app:'Reported · awaiting bank',new:'Reported · with the treasurer'};
+function txCard(r){var L=myTx(r);if(!L.length)return'';
+ return '<div class="card sc"><b>My payments</b><table style="margin-top:6px"><tr><th>Date</th><th>M-Pesa code</th><th class="r">KES</th><th>Status</th></tr>'+L.map(function(t){return '<tr><td>'+esc(t.d)+'</td><td>'+esc(t.r)+(t.c?'<div class="mu" style="font-size:12px">'+esc(t.c)+'</div>':'')+'</td><td class="r">'+fmt(t.a)+'</td><td><span class="chip '+(t.s=='bank'||t.s=='app-ok'||!t.s?'Paid':'Part')+'">'+(TXS[t.s]||'Recorded')+'</span></td></tr>'}).join('')+'</table></div>'}
+
+/* ---------- admin view: only for the officials the treasurer chose (Member portal > Admin view on the phone) ---------- */
+var A={t:'case',c:-1,f:'all',q:''},ADM=null,MYR=null;
+var ST={P:['Paid','Paid'],T:['Part','Part paid'],N:['Unpaid','Not paid'],B:['Bereaved','Bereaved'],R:['Rep','Reported']};
+function admBar(){return ADM?'<div class="card" style="border-left:6px solid #b54708;background:#fff8ec;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b style="color:#9a5b00">Admin</b><div class="mu">See every member\'s contributions</div></div><button class="p" onclick="admOpen()">Open admin view</button></div>':''}
+window.admOpen=function(){if(!ADM)return;if(A.c<0)A.c=ADM.cases.length-1;VIEW='adm';admView();admLive()};
+async function admLive(){var S=saved();if(!S)return;try{var j=await svc({action:'allpays',ph:S.ph,did:DID});if(j&&j.pays){ADM.live=j.pays;ADM.liveAt=new Date().toISOString();if(VIEW==='adm')admView()}}catch(_){}}
+function caseOfRep(p){var C=ADM.cases;for(var i=0;i<C.length;i++)if(C[i].id==p.cs)return i;var k=C.length-1;for(var j=C.length-1;j>=0;j--){if(!C[j].at||C[j].at<=p.at){k=j;break}}return k}
+// reports made in the app that the toolkit has not taken in yet: family index -> reports, for case k
+function liveFor(k){var pc={},M={};ADM.pay.forEach(function(p){pc[p.r]=1});
+ (ADM.live||[]).forEach(function(p){if(pc[p.code]||caseOfRep(p)!==k)return;ADM.fam.forEach(function(d,i){if((d.ids||[]).indexOf(p.id)>=0)(M[i]=M[i]||[]).push(p)})});return M}
+function stOf(o,LV){return (o.x[0]=='N'||o.x[0]=='T')&&LV[o.i]?'R':o.x[0]}
+window.admBack=function(){VIEW='';if(MYR)memView(MYR.r,MYR.g,MYR.at)};
+window.admTab=function(t){A.t=t;A.q='';A.f='all';admView()};
+window.admSet=function(k,v){A[k]=v;if(k==='q'){var l=$e('al');if(l)l.innerHTML=admList();return}admView()};
+window.admFam=function(i){var d=ADM.fam[i],o=$e('af'+i),w=$e('afr'+i);if(!o)return;if(w.style.display!=='none'){w.style.display='none';return}w.style.display='';
+ o.innerHTML='<table style="margin:2px 0 4px;width:100%">'+ADM.cases.map(function(c,k){var x=d.cs[k]||['N',0,0],s=ST[x[0]];return '<tr><td>'+esc(c.n)+'</td><td class="r">'+(x[0]=='B'?'-':fmt(x[1]))+'</td><td><span class="chip '+s[0]+'">'+s[1]+'</span></td></tr>'}).join('')
+  +'</table>'+(d.p.length?'<div class="mu">Phone: '+d.p.map(function(p){return '<a href="tel:'+esc(p)+'">'+esc(p)+'</a>'}).join(' · ')+'</div>':'')};
+function det(i){return '<tr id="afr'+i+'" style="display:none"><td colspan="4" id="af'+i+'" style="background:#f6f8fc"></td></tr>'}
+function aHas(s){var q=A.q.toLowerCase().trim();return !q||s.toLowerCase().indexOf(q)>=0}
+function admList(){var C=ADM.cases;
+ if(A.t==='case'){var k=A.c,c=C[k];if(!c)return '<div class="mu">No cases yet.</div>';
+  var LV=liveFor(k),L=ADM.fam.map(function(d,i){return{d:d,i:i,x:d.cs[k]||['N',0,0]}}).map(function(o){o.s=stOf(o,LV);o.lv=LV[o.i]||[];o.paid=(o.x[0]=='B'?0:o.x[1])+o.lv.reduce(function(a,p){return a+p.a},0);return o})
+   .filter(function(o){return (A.f=='all'||(A.f=='N'?(o.s=='N'||o.s=='T'):A.f=='P'?(o.s=='P'||o.s=='R'):o.s==A.f))&&aHas(o.d.u+' '+o.d.n)});
+  return '<table><tr><th>Unit</th><th>Member(s)</th><th class="r">Paid</th><th>Status</th></tr>'+L.map(function(o){var s=ST[o.s];return '<tr onclick="admFam('+o.i+')" style="cursor:pointer"><td>'+esc(o.d.u)+'</td><td>'+esc(o.d.n)+(o.lv.length?'<div class="mu" style="font-size:12px">Reported '+esc(o.lv.map(function(p){return p.dt+' '+p.code}).join(', '))+'</div>':o.x[3]&&o.x[0]!='N'?'<div class="mu" style="font-size:12px">Paid '+esc(o.x[3])+'</div>':'')+'</td><td class="r">'+(o.s=='B'?'-':o.paid?fmt(o.paid):'-')+'</td><td><span class="chip '+s[0]+'">'+s[1]+'</span></td></tr>'+det(o.i)}).join('')
+   +'<tr><td></td><td><b>'+L.length+' shown</b></td><td class="r"><b>'+fmt(L.reduce(function(a,o){return a+(o.s=='B'?0:o.paid)},0))+'</b></td><td></td></tr></table>'
+   +(c.un.length?'<div class="card" style="margin-top:10px"><b class="bad">Not yet credited to any family ('+c.un.length+')</b><table style="margin-top:6px">'+c.un.map(function(u){return '<tr><td>'+esc(u.d)+'</td><td>'+esc(u.n)+'</td><td class="r">'+fmt(u.a)+'</td></tr>'}).join('')+'</table><div class="mu">The treasurer assigns these on the computer (Cases tab).</div></div>':'')}
+ if(A.t==='fam'){var F=ADM.fam.map(function(d,i){return{d:d,i:i}}).filter(function(o){return (A.f!='O'||o.d.o>0)&&aHas(o.d.u+' '+o.d.n+' '+o.d.p.join(' '))});
+  return '<table><tr><th>Unit</th><th>Member(s)</th><th class="r">Total</th><th class="r">Owing</th></tr>'+F.map(function(o){return '<tr onclick="admFam('+o.i+')" style="cursor:pointer"><td>'+esc(o.d.u)+'</td><td>'+esc(o.d.n)+'</td><td class="r">'+fmt(o.d.t)+'</td><td class="r '+(o.d.o?'bad':'')+'">'+(o.d.o?fmt(o.d.o):'-')+'</td></tr>'+det(o.i)}).join('')
+   +'<tr><td></td><td><b>'+F.length+' shown</b></td><td class="r"><b>'+fmt(F.reduce(function(a,o){return a+o.d.t},0))+'</b></td><td class="r bad"><b>'+fmt(F.reduce(function(a,o){return a+o.d.o},0))+'</b></td></tr></table>'}
+ var pc={};ADM.pay.forEach(function(p){pc[p.r]=1});
+ var NEW=(ADM.live||[]).filter(function(p){return !pc[p.code]}).map(function(p){var f=ADM.fam.filter(function(d){return (d.ids||[]).indexOf(p.id)>=0})[0];return{d:p.dt||String(p.at).slice(0,10),n:p.name,a:p.a,r:p.code,c:(ADM.cases[caseOfRep(p)]||{}).n||'',s:'new',to:f?(f.u?'Unit '+f.u+' · ':'')+f.n:p.name,by:p.by}});
+ var P=NEW.concat(ADM.pay).filter(function(p){return (A.f!='U'||!p.to)&&(A.f!='A'||p.s=='new'||p.s=='app')&&aHas(p.d+' '+p.n+' '+p.r+' '+p.c+' '+(p.to||'unmatched'))});
+ return P.length?'<table><tr><th>Date</th><th>Payer</th><th class="r">KES</th></tr>'+P.map(function(p){return '<tr><td style="white-space:nowrap">'+esc(p.d)+'</td><td><b>'+esc(p.n)+'</b><div class="mu" style="font-size:12px">'+(p.to?esc(p.to):'<span class="bad">Not yet credited</span>')+' · '+esc(p.c)+' · '+esc(p.r)+'</div><div style="font-size:12px;font-weight:700;color:'+(p.s=='new'||p.s=='app'?'#1e5fc8':'#0b6b3a')+'">'+(p.s=='new'?'Reported in the app'+(p.by?' ('+esc(p.by)+')':'')+' · new':p.s=='app'?'Reported in the app · awaiting bank':'Confirmed by bank')+'</div></td><td class="r">'+fmt(p.a)+'</td></tr>'}).join('')
+  +'<tr><td></td><td><b>'+P.length+' payments</b></td><td class="r"><b>'+fmt(P.reduce(function(a,p){return a+p.a},0))+'</b></td></tr></table>':'<div class="mu">No payments from bank statements yet.</div>'}
+function admView(){var C=ADM.cases,v=$e('v'),k=A.c,c=C[k];
+ var col=C.reduce(function(a,x){return a+x.col+x.ex},0),owe=ADM.fam.reduce(function(a,d){return a+d.o},0);
+ var tb=function(t,l){return '<button class="'+(A.t==t?'p':'')+'" onclick="admTab(\''+t+'\')">'+l+'</button>'};
+ var head='';
+ if(A.t==='case'&&c){var due=ADM.fam.filter(function(d){return d.cs[k]&&d.cs[k][0]!='B'}),pd=due.filter(function(d){return d.cs[k][0]=='P'}).length,pt=due.filter(function(d){return d.cs[k][0]=='T'}).length;
+  var LV=liveFor(k),rp=due.filter(function(d){var i=ADM.fam.indexOf(d);return (d.cs[k][0]=='N'||d.cs[k][0]=='T')&&LV[i]}).length;pd+=rp;pt=due.filter(function(d){var i=ADM.fam.indexOf(d);return d.cs[k][0]=='T'&&!LV[i]}).length;
+  head='<div class="row" style="margin:0 0 8px"><select style="flex:1" onchange="admSet(\'c\',+this.value)">'+C.map(function(x,i){return '<option value="'+i+'" '+(i==k?'selected':'')+'>'+esc(x.n)+'</option>'}).join('')+'</select></div>'
+   +(c.dd?'<div style="font-weight:700;margin:0 0 8px">Pay by '+esc(dueStr(c.dd,1))+'</div>':'')
+   +'<div class="row noprint" style="margin:0 0 8px"><button class="p" onclick="admPdf()">Paid / not paid (PDF)</button><button onclick="admLive()">↻ Latest reports</button></div>'
+   +'<div class="kp"><div>Received<b>KES '+fmt(c.raw!=null?c.raw:c.col)+'</b>'+(c.ex?'+ KES '+fmt(c.ex)+' non-members':'')+'</div><div>Counted for this case<b>KES '+fmt(c.col)+'</b>'+(c.raw!=null&&c.raw!=c.col?(c.raw>c.col?'the rest paid earlier cases':'includes extras from later payments'):'')+'</div><div>Paid<b>'+pd+' of '+due.length+'</b>'+(rp?rp+' reported in the app':'')+(pt?(rp?' · ':'')+pt+' part paid':'')+'</div><div>Not paid<b class="bad">'+(due.length-pd-pt)+'</b></div></div>'
+   +'<div class="row" style="margin:0 0 8px"><select onchange="admSet(\'f\',this.value)">'+[['all','Everyone'],['P','Paid'],['N','Not paid / part paid'],['B','Bereaved']].map(function(o){return '<option value="'+o[0]+'" '+(A.f==o[0]?'selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'}
+ else if(A.t==='fam')head='<div class="row" style="margin:0 0 8px"><select onchange="admSet(\'f\',this.value)"><option value="all">All families</option><option value="O" '+(A.f=='O'?'selected':'')+'>Owing only</option></select>';
+ else head='<div class="row" style="margin:0 0 8px"><select onchange="admSet(\'f\',this.value)"><option value="all">All payments</option><option value="U" '+(A.f=='U'?'selected':'')+'>Not yet credited</option><option value="A" '+(A.f=='A'?'selected':'')+'>Reported, awaiting bank</option></select>';
+ head+='<input placeholder="Search name or unit" value="'+esc(A.q)+'" oninput="admSet(\'q\',this.value)" style="flex:1;min-width:150px"></div>';
+ v.innerHTML='<div class="mvw"><div class="card mwel" style="border-left:6px solid #b54708"><div class="row" style="justify-content:space-between;margin:0"><div><div class="mu">Admin view</div><h2>All members\' contributions</h2><div class="mu">'+ADM.fam.length+' families &amp; individuals'+(ADM.liveAt?' · live reports '+esc(new Date(ADM.liveAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})):'')+(ADM.at?' · as at '+esc(new Date(ADM.at).toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'})):'')+'</div></div>'
+  +'<div class="row noprint" style="margin:0"><button onclick="admBack()">My records</button><button onclick="mRefresh()">Refresh</button></div></div></div>'
+  +'<div class="kp"><div>Total collected<b>KES '+fmt(col)+'</b></div><div>Outstanding<b class="bad">KES '+fmt(owe)+'</b></div><div>Cases<b>'+C.length+'</b></div></div>'
+  +'<div class="row noprint" style="margin:0 0 10px">'+tb('case','By case')+tb('fam','Families')+tb('pay','Payments received')+'</div>'
+  +'<div class="card sc">'+head+'<div id="al">'+admList()+'</div>'+(A.t!='pay'?'<div class="mu" style="margin-top:6px">Tap a family to see every case.</div>':'')+'</div>'
+  +'<p class="mu">Private: only the welfare officials chosen by the treasurer can open this view. Please do not share screenshots of it.</p></div>';
+ document.querySelector('main').scrollTop=0}
+
+// printable paid / not paid lists for the chosen case (Chrome: Share/Print > Save as PDF)
+window.admPdf=function(){var k=A.c,c=ADM.cases[k];if(!c)return;var LV=liveFor(k),P=[],N=[];
+ ADM.fam.forEach(function(d,i){var x=d.cs[k]||['N',0,0];if(x[0]=='B')return;var o={d:d,x:x,s:stOf({x:x,i:i},LV),lv:LV[i]||[]};if(o.s=='P'||o.s=='R')P.push(o);else N.push(o)});
+ var su=function(a,b){return String(a.d.u||'zzz').localeCompare(String(b.d.u||'zzz'),undefined,{numeric:true})};P.sort(su);N.sort(su);
+ VIEW='pdf';$e('v').innerHTML='<div class="mvw"><div class="card noprint"><div class="row" style="justify-content:space-between;margin:0"><b>Paid / not paid</b><span><button class="p" onclick="print()">Save as PDF</button> <button onclick="VIEW=\'adm\';admView()">Back</button></span></div><div class="mu" style="margin-top:4px">Press "Save as PDF", then choose "Save as PDF" as the printer.</div></div>'
+  +'<div class="card"><div class="mu" style="font-weight:700">FGCK MURANG\'A TOWN LCA WELFARE GROUP</div><h2 style="margin:4px 0">'+esc(c.n)+'</h2><div>KES '+n0(c.a)+' per family'+(c.dd?' · pay by <b>'+esc(dueStr(c.dd,1))+'</b>':'')+'</div><div class="mu">As at '+esc(new Date().toLocaleString('en-KE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}))+' · Paid '+P.length+' · Not yet paid '+N.length+'</div></div>'
+  +'<div class="card sc"><b style="color:#0b6b3a">Paid ('+P.length+')</b><table style="margin-top:6px"><tr><th>Unit</th><th>Member(s)</th><th class="r">KES</th><th>Date</th></tr>'+P.map(function(o){return '<tr><td>'+esc(o.d.u)+'</td><td>'+esc(o.d.n)+(o.s=='R'?' <span class="mu">(reported)</span>':'')+'</td><td class="r">'+fmt(o.x[1]+o.lv.reduce(function(a,p){return a+p.a},0))+'</td><td>'+esc(o.lv.length?o.lv[0].dt:o.x[3]||'')+'</td></tr>'}).join('')+'</table></div>'
+  +'<div class="card sc"><b class="bad">Not yet paid ('+N.length+')</b><table style="margin-top:6px"><tr><th>Unit</th><th>Member(s)</th><th>Phone</th><th class="r">Balance</th></tr>'+N.map(function(o){return '<tr><td>'+esc(o.d.u)+'</td><td>'+esc(o.d.n)+'</td><td>'+esc(o.d.p.join(' / '))+'</td><td class="r">'+fmt(Math.max(0,(o.x[2]||c.a)-o.x[1]))+'</td></tr>'}).join('')+'</table></div>'
+  +'<p class="mu">"Reported": reported in the app; confirmed when the treasurer imports the bank statement.</p></div>';
+ document.querySelector('main').scrollTop=0;setTimeout(function(){try{print()}catch(_){}},400)};
 
 /* ---------- start: reopen a remembered login, otherwise show the login form ---------- */
 try{localStorage.removeItem(MK)}catch(_){}                         // the old access-code login is no longer used

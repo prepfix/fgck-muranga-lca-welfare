@@ -414,9 +414,10 @@ function payCard(r,g){var c=curCase(g);if(!c)return'';var ix=(g.cases||[]).lengt
  return '<div class="card" style="border-left:6px solid #0b6b3a"><div class="mu">Current case</div><div style="font-size:19px;font-weight:800;margin:2px 0">'+esc(c.n)+'</div>'
   +'<div>KES <b>'+n0(c.a)+'</b> per family'+(c.dd?' · pay by <b>'+esc(dueStr(c.dd))+'</b>':'')+'</div>'
   +(g.pb?'<div class="mu" style="margin:4px 0">Paybill <b>'+esc(g.pb)+'</b> · Account <b>'+esc(g.acc||r.u)+'</b></div>':'')
-  +'<div style="margin:8px 0">'+st+'</div>'+(row.s!='Paid'&&row.s!='Bereaved'&&!live.length?payBox(g.pb||PB,g.acc||PACC,n0(Math.max(0,(row.e||c.a)-(row.p||0))||c.a)):'')
+  +'<div style="margin:8px 0">'+st+'</div>'+(row.s!='Paid'&&row.s!='Bereaved'&&!live.length&&!psOn(g)?payBox(g.pb||PB,g.acc||PACC,n0(Math.max(0,(row.e||c.a)-(row.p||0))||c.a)):'')
   +(function(){var O=r.rows.map(function(x,i){return{x:x,i:i}}).filter(function(o){return o.i!==ix&&o.x.b>0});return O.length?'<div style="margin:8px 0;padding:8px 10px;border-radius:8px;background:#fef3f2;border:1px solid #f4b4ae"><b class="bad">Also not yet paid:</b> '+O.map(function(o){return esc(o.x.n)+' (KES '+n0(o.x.b)+')'}).join(', ')+'<div class="mu">Pay them the same way and report each payment, choosing its case.</div></div>':''})()
-  +'<div class="row noprint" style="margin:6px 0 0">'+(row.s!='Paid'&&row.s!='Bereaved'?'<button class="p" onclick="repView(\'self\')">I have paid – report it</button>':'')+'<button onclick="repView(\'other\')">Pay for another member</button></div></div>'}
+  +(psOn(g)?'<div class="row noprint" style="margin:6px 0 0">'+(row.s!='Paid'&&row.s!='Bereaved'?'<button class="p" style="font-size:16px;padding:11px 16px" onclick="payNow(\'self\')">Pay KES '+n0(Math.max(0,(row.e||c.a)-(row.p||0))||c.a)+' with M-Pesa now</button>':'')+'<button onclick="payNow(\'other\')">Pay for another member</button><button onclick="repView(\'self\')">Paid by Paybill? Report it</button></div></div>'
+   :'<div class="row noprint" style="margin:6px 0 0">'+(row.s!='Paid'&&row.s!='Bereaved'?'<button class="p" onclick="repView(\'self\')">I have paid – report it</button>':'')+'<button onclick="repView(\'other\')">Pay for another member</button></div></div>')}
 // read the M-Pesa confirmation message: code, amount, date, account
 function readSms(t){t=String(t||'');var o={};var m=t.match(/\b([A-Z0-9]{10})\b\s*(?:Confirmed|confirmed)/)||t.match(/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])([A-Z0-9]{10})\b/);if(m)o.code=m[1];
  m=t.match(/K(?:sh|es)\.?\s*([\d,]+(?:\.\d{1,2})?)/i);if(m)o.a=+m[1].replace(/,/g,'');
@@ -470,11 +471,11 @@ window.repSend=async function(mode){if(busy)return;var e=$e('r_e'),code=$e('r_co
  finally{busy=false;var b=$e('r_go');if(b)b.disabled=false}};
 async function loadMyPays(){var S=saved();if(!S)return;try{var j=await svc({action:'mypays',ph:S.ph,did:DID});if(j&&j.pays){var a=JSON.stringify(MYP);MYP=j.pays;if(JSON.stringify(MYP)!==a&&VIEW===''&&MYR&&window.MEM)memView(MYR.r,MYR.g,MYR.at)}}catch(_){}}
 function myTx(r){var pc=pubCodes(r),L=(r.tx||[]).map(function(t){return{d:t.d,r:t.r,a:t.a,s:t.s,c:t.c||''}});
- MYP.forEach(function(p){if(!pc[p.code])L.push({d:p.dt||String(p.at).slice(0,10),r:p.code,a:p.a,s:'new',c:''})});
+ MYP.forEach(function(p){if(!pc[p.code])L.push({d:p.dt||String(p.at).slice(0,10),r:p.code,a:p.a,s:/^Paystack/.test(p.by||'')?'ps':'new',c:''})});
  return L.sort(function(a,b){return String(b.d).localeCompare(String(a.d))})}
-var TXS={bank:'Confirmed (bank)','app-ok':'Confirmed (bank)',app:'Reported · awaiting bank',new:'Reported · with the treasurer'};
+var TXS={ps:'Paid in the app (confirmed)',bank:'Confirmed (bank)','app-ok':'Confirmed (bank)',app:'Reported · awaiting bank',new:'Reported · with the treasurer'};
 function txCard(r){var L=myTx(r);if(!L.length)return'';
- return '<div class="card sc"><b>My payments</b><table style="margin-top:6px"><tr><th>Date</th><th>M-Pesa code</th><th class="r">KES</th><th>Status</th></tr>'+L.map(function(t){return '<tr><td>'+esc(t.d)+'</td><td>'+esc(t.r)+(t.c?'<div class="mu" style="font-size:12px">'+esc(t.c)+'</div>':'')+'</td><td class="r">'+fmt(t.a)+'</td><td><span class="chip '+(t.s=='bank'||t.s=='app-ok'||!t.s?'Paid':'Part')+'">'+(TXS[t.s]||'Recorded')+'</span></td></tr>'}).join('')+'</table></div>'}
+ return '<div class="card sc"><b>My payments</b><table style="margin-top:6px"><tr><th>Date</th><th>M-Pesa code</th><th class="r">KES</th><th>Status</th></tr>'+L.map(function(t){return '<tr><td>'+esc(t.d)+'</td><td>'+esc(t.r)+(t.c?'<div class="mu" style="font-size:12px">'+esc(t.c)+'</div>':'')+'</td><td class="r">'+fmt(t.a)+'</td><td><span class="chip '+(t.s=='bank'||t.s=='app-ok'||t.s=='ps'||!t.s?'Paid':'Part')+'">'+(TXS[t.s]||'Recorded')+'</span></td></tr>'}).join('')+'</table></div>'}
 
 /* ---------- admin view: only for the officials the treasurer chose (Member portal > Admin view on the phone) ---------- */
 var A={t:'case',c:-1,f:'all',q:''},ADM=null,MYR=null;
@@ -486,7 +487,7 @@ function caseOfRep(p){var C=ADM.cases;for(var i=0;i<C.length;i++)if(C[i].id==p.c
 // reports made in the app that the toolkit has not taken in yet: family index -> reports, for case k
 function liveFor(k){var pc={},M={};ADM.pay.forEach(function(p){pc[p.r]=1});
  (ADM.live||[]).forEach(function(p){if(pc[p.code]||caseOfRep(p)!==k)return;ADM.fam.forEach(function(d,i){if((d.ids||[]).indexOf(p.id)>=0)(M[i]=M[i]||[]).push(p)})});return M}
-function stOf(o,LV){return (o.x[0]=='N'||o.x[0]=='T')&&LV[o.i]?'R':o.x[0]}
+function stOf(o,LV){var L=LV[o.i];return (o.x[0]=='N'||o.x[0]=='T')&&L?(L.some(function(p){return /^Paystack/.test(p.by||'')})?'P':'R'):o.x[0]}
 window.admBack=function(){VIEW='';if(MYR)memView(MYR.r,MYR.g,MYR.at)};
 window.admTab=function(t){A.t=t;A.q='';A.f='all';admView()};
 window.admSet=function(k,v){A[k]=v;if(k==='q'){var l=$e('al');if(l)l.innerHTML=admList();return}admView()};
@@ -508,7 +509,7 @@ function admList(){var C=ADM.cases;
  var pc={};ADM.pay.forEach(function(p){pc[p.r]=1});
  var NEW=(ADM.live||[]).filter(function(p){return !pc[p.code]}).map(function(p){var f=ADM.fam.filter(function(d){return (d.ids||[]).indexOf(p.id)>=0})[0];return{d:p.dt||String(p.at).slice(0,10),n:p.name,a:p.a,r:p.code,c:(ADM.cases[caseOfRep(p)]||{}).n||'',s:'new',to:f?(f.u?'Unit '+f.u+' · ':'')+f.n:p.name,by:p.by}});
  var P=NEW.concat(ADM.pay).filter(function(p){return (A.f!='U'||!p.to)&&(A.f!='A'||p.s=='new'||p.s=='app')&&aHas(p.d+' '+p.n+' '+p.r+' '+p.c+' '+(p.to||'unmatched'))});
- return P.length?'<table><tr><th>Date</th><th>Payer</th><th class="r">KES</th></tr>'+P.map(function(p){return '<tr><td style="white-space:nowrap">'+esc(p.d)+'</td><td><b>'+esc(p.n)+'</b><div class="mu" style="font-size:12px">'+(p.to?esc(p.to):'<span class="bad">Not yet credited</span>')+' · '+esc(p.c)+' · '+esc(p.r)+'</div><div style="font-size:12px;font-weight:700;color:'+(p.s=='new'||p.s=='app'?'#1e5fc8':'#0b6b3a')+'">'+(p.s=='new'?'Reported in the app'+(p.by?' ('+esc(p.by)+')':'')+' · new':p.s=='app'?'Reported in the app · awaiting bank':'Confirmed by bank')+'</div></td><td class="r">'+fmt(p.a)+'</td></tr>'}).join('')
+ return P.length?'<table><tr><th>Date</th><th>Payer</th><th class="r">KES</th></tr>'+P.map(function(p){return '<tr><td style="white-space:nowrap">'+esc(p.d)+'</td><td><b>'+esc(p.n)+'</b><div class="mu" style="font-size:12px">'+(p.to?esc(p.to):'<span class="bad">Not yet credited</span>')+' · '+esc(p.c)+' · '+esc(p.r)+'</div><div style="font-size:12px;font-weight:700;color:'+(p.s=='new'||p.s=='app'?'#1e5fc8':'#0b6b3a')+'">'+(/^Paystack/.test(p.by||'')||p.s=='ps'?'Paid in the app (Paystack) \u00b7 confirmed':p.s=='new'?'Reported in the app'+(p.by?' ('+esc(p.by)+')':'')+' · new':p.s=='app'?'Reported in the app · awaiting bank':'Confirmed by bank')+'</div></td><td class="r">'+fmt(p.a)+'</td></tr>'}).join('')
   +'<tr><td></td><td><b>'+P.length+' payments</b></td><td class="r"><b>'+fmt(P.reduce(function(a,p){return a+p.a},0))+'</b></td></tr></table>':'<div class="mu">No payments from bank statements yet.</div>'}
 function admView(){var C=ADM.cases,v=$e('v'),k=A.c,c=C[k];
  var col=C.reduce(function(a,x){return a+x.col+x.ex},0),owe=ADM.fam.reduce(function(a,d){return a+d.o},0);
@@ -550,7 +551,7 @@ function payBox(pb,acc,amt){return '<div style="text-align:left;background:#f0f9
  +'<ol style="margin:0;padding-left:20px;line-height:1.7;font-size:14px"><li>M-Pesa > <b>Lipa na M-Pesa</b> > <b>Pay Bill</b></li><li>Business number: <b style="font-size:16px">'+esc(pb)+'</b></li><li>Account number: <b style="font-size:16px">'+esc(acc)+'</b></li><li>Amount: <b>KES '+esc(amt||'500')+'</b>, then your M-Pesa PIN</li></ol>'
  +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button type="button" class="pbt" data-l="Copy paybill" data-c="'+esc(pb)+'" onclick="pxCopy(this)">Copy paybill</button><button type="button" class="pbt" data-l="Copy account" data-c="'+esc(acc)+'" onclick="pxCopy(this)">Copy account</button><a class="pbt" href="tel:*334%23" style="text-decoration:none;display:inline-block">Open M-Pesa menu (*334#)</a></div>'
  +'<div style="font-size:12.5px;color:#475467;margin-top:8px">After paying, sign in and press <b>"I have paid"</b>, or use <b>"Pay for a member"</b> below, and paste the M-Pesa message.</div></div>'}
-function pubRender(P){var el=$e('g_pub');if(!el)return;P=P||{};var pb=P.pb||PB,acc=P.acc||PACC,C=(P.cases||[]).slice(),c=C.length?C[C.length-1]:null;
+function pubRender(P){var el=$e('g_pub');if(!el)return;P=P||{};PUB=P;var pb=P.pb||PB,acc=P.acc||PACC,C=(P.cases||[]).slice(),c=C.length?C[C.length-1]:null;
  function d(x){var t=new Date(x+'T00:00:00');return isNaN(t)?x:t.toLocaleDateString('en-KE',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
  var h='';
  if(c)h+='<div style="text-align:left;border:1px solid #c9d6ee;border-left:6px solid #b42318;border-radius:12px;padding:12px;background:#fff">'
@@ -559,11 +560,67 @@ function pubRender(P){var el=$e('g_pub');if(!el)return;P=P||{};var pb=P.pb||PB,a
   +(c.dn?'<div style="font-size:14px">In loving memory of <b>\u2020 '+esc(c.dn)+'</b></div>':'')
   +(c.bd?'<div style="font-size:13.5px;color:#475467">Burial: <b>'+esc(d(c.bd))+'</b></div>':'')
   +'<div style="font-size:15px;margin-top:6px">KES <b>'+n0(c.a)+'</b> per family'+(c.dd?' \u00b7 pay by <b style="color:#b42318">'+esc(dueStr(c.dd))+'</b>':'')+'</div></div>';
- h+=payBox(pb,acc,c?n0(c.a):'500');
+ if(P.ps)h+='<button class="gb" type="button" style="background:linear-gradient(100deg,#0b6b3a,#16a34a);margin-top:10px" onclick="payNow(\'other\')">Pay now with M-Pesa</button><div style="font-size:12.5px;color:#475467;margin-top:4px">Type the member\'s registered number and the amount (KES 500 is filled in). The M-Pesa PIN prompt comes to the phone and the payment is recorded at once.</div>';
+ h+=P.ps?'<details style="text-align:left;margin-top:10px"><summary style="cursor:pointer;font-weight:700;color:#0b6b3a">Or pay through the Paybill</summary>'+payBox(pb,acc,c?n0(c.a):'500')+'</details>':payBox(pb,acc,c?n0(c.a):'500');
  if(C.length>1)h+='<details style="text-align:left;margin-top:10px;border:1px solid #dfe3e8;border-radius:12px;padding:8px 12px;background:#fff"><summary style="cursor:pointer;font-weight:700;color:#13286b">Past cases ('+(C.length-1)+')</summary>'
   +'<table style="width:100%;margin-top:6px;font-size:13.5px">'+C.slice(0,-1).reverse().map(function(x){return '<tr><td style="padding:5px 4px;border-bottom:1px solid #eef0f3;white-space:normal">'+esc(x.n)+(x.dn?'<div style="font-size:12px;color:#667085">\u2020 '+esc(x.dn)+'</div>':'')+'</td><td style="padding:5px 4px;border-bottom:1px solid #eef0f3;text-align:right;white-space:nowrap">KES '+n0(x.a)+'</td></tr>'}).join('')+'</table>'
   +'<div style="font-size:12.5px;color:#667085;margin-top:6px">Sign in to see which cases your family has paid. Past cases are paid the same way.</div></details>';
  el.innerHTML=h}
+
+/* ---------- Pay now with M-Pesa (Paystack): an M-Pesa PIN prompt comes to the phone; the payment is recorded by itself ---------- */
+var PUB=null,PSP=null;
+function psOn(g){return !!((g&&g.ps)||(PUB&&PUB.ps))}
+function psFee(g){return ((g&&g.fee)||(PUB&&PUB.fee))==='member'}
+window.payNow=function(mode){var g=(MYR&&MYR.g)||PUB||null;RG=g;VIEW='pay';var c=curCase(g),self=mode=='self'&&saved(),S=saved();
+ var row=self&&MYR&&MYR.r?MYR.r.rows[(g.cases||[]).length-1]||{}:{},due=c?Math.max(0,(row.e||c.a)-(row.p||0))||c.a:500;
+ var cs=g&&g.cases&&g.cases.length?'<label class="gl">Which case are you paying for?</label><select class="gi" id="y_cs" onchange="payAmt()">'+g.cases.map(function(x,i){return '<option value="'+x.id+'" data-a="'+x.a+'" '+(i==g.cases.length-1?'selected':'')+'>'+esc(x.n)+' (KES '+n0(x.a)+')</option>'}).join('')+'</select>':'';
+ var who=self?'<div class="mu" style="margin-bottom:6px">For: <b>'+esc((MYR&&MYR.r&&MYR.r.names||[]).join(' & ')||'my family')+'</b></div>'
+  :'<label class="gl">Member\'s registered phone number</label><input class="gi" id="y_p" type="tel" inputmode="tel" placeholder="e.g. 0712 345 678" oninput="if(!document.getElementById(\'y_mt\').dataset.t)document.getElementById(\'y_m\').value=this.value">'
+  +'<div class="mu" style="margin-top:4px">The number the welfare group registered for the member being paid for. The payment is recorded for that member\'s family.</div>';
+ var mine=S&&S.p?'0'+String(S.p).slice(3):'';
+ $e('v').innerHTML='<div class="mvw"><div class="card"><div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Pay with M-Pesa</h2><button onclick="repBack()">Back</button></div></div>'
+  +(c?'<div class="card"><b>'+esc(c.n)+'</b> · KES '+n0(c.a)+' per family'+(c.dd?' · pay by '+esc(dueStr(c.dd)):'')+'</div>':'')
+  +'<div class="card">'+who+cs
+  +'<label class="gl">Amount (KES)</label><input class="gi" id="y_a" type="number" inputmode="numeric" value="'+due+'" oninput="payAmt()">'
+  +'<label class="gl">M-Pesa number to pay from</label><input class="gi" id="y_m" type="tel" inputmode="tel" value="'+esc(self?mine:'')+'" placeholder="e.g. 0712 345 678"><span id="y_mt"></span>'
+  +'<div class="mu" style="margin-top:4px">An M-Pesa PIN prompt will appear on this phone number. Any Safaricom number can pay.</div>'
+  +'<div id="y_fee" style="margin-top:8px;font-weight:700"></div>'
+  +'<button class="p" id="y_go" style="width:100%;font-size:17px;padding:13px;margin-top:12px" onclick="paySend(\''+(self?'self':'other')+'\')">Send the M-Pesa prompt</button><div class="gerr" id="y_e"></div></div>'
+  +'<p class="mu">The payment goes to the FGCK Murang\'a Town LCA Welfare account through Paystack, and is recorded for the member at once.</p></div>';
+ $e('y_m').addEventListener('input',function(){$e('y_mt').dataset.t=1});
+ gate.style.display='none';payAmt();document.querySelector('main').scrollTop=0};
+window.payAmt=function(){var s=$e('y_cs'),a=$e('y_a');if(s&&a&&document.activeElement===s)a.value=s.options[s.selectedIndex].getAttribute('data-a');
+ var v=+a.value||0,g=RG,f=$e('y_fee');if(!f)return;f.innerHTML=v>0?(psFee(g)?'M-Pesa will ask for KES '+n0(Math.ceil(v/0.985))+' (KES '+n0(v)+' + Paystack fee).':'M-Pesa will ask for KES '+n0(v)+'.'):''};
+var PERR={'no-paystack':'Paying in the app is not switched on yet. Pay through the Paybill instead.','mpesa-number':'Enter the M-Pesa number to pay from, e.g. 0712 345 678.','amount':'Enter an amount of at least KES 10.',
+ 'paystack':'Paystack could not start the payment. Try again in a moment.'};
+window.paySend=async function(mode){if(busy)return;var e=$e('y_e'),a=Math.round(+$e('y_a').value||0),csel=$e('y_cs'),cs=csel?+csel.value:0,mp=wn($e('y_m').value),S=saved();
+ if(!(a>=10)){e.textContent=PERR.amount;return}
+ if(!mp){e.textContent=PERR['mpesa-number'];return}
+ var body={action:'paystart',a:a,cs:cs,mp:mp,did:DID};
+ if(mode=='self'){body.ph=S.ph}
+ else{var p=wn($e('y_p').value);
+  if(!p){e.textContent='Enter the member\'s registered phone number, e.g. 0712 345 678.';return}
+  if(S&&p===S.p){mode='self';body.ph=S.ph}else{body.ph=await phc(p)}}
+ busy=true;$e('y_go').disabled=true;e.textContent='Sending the M-Pesa prompt…';
+ try{try{if(!localStorage.getItem('pwt_svc'))await getData()}catch(_){}
+  var j=await svc(body);if(j.error)throw j.error;PSP={ref:j.ref,a:a,cs:cs,name:j.name,mp:mp,ch:j.charged,self:mode=='self',t0:Date.now()};payWait()}
+ catch(err){e.textContent=PERR[err]||RERR[err]||'Could not start the payment. Check the internet and try again.'}
+ finally{busy=false;var b=$e('y_go');if(b)b.disabled=false}};
+function payWait(){var P=PSP;if(!P)return;
+ $e('v').innerHTML='<div class="mvw"><div class="card" style="border-left:6px solid #1e5fc8;text-align:center"><div style="font-size:42px">📲</div><h2 style="margin:4px 0">Check the phone '+esc('0'+P.mp.slice(3))+'</h2>'
+  +'<div style="font-size:16px;line-height:1.6">Enter the M-Pesa PIN to pay <b>KES '+n0(P.ch||P.a)+'</b>'+(P.name?' for <b>'+esc(P.name)+'</b>':'')+'.</div><div class="mu" style="margin-top:10px" id="y_s">Waiting for M-Pesa…</div>'
+  +'<div class="row" style="justify-content:center;margin-top:12px"><button onclick="payPoll(1)">I have entered my PIN</button><button onclick="PSP=null;repBack()">Close</button></div></div></div>';
+ payPoll()}
+window.payPoll=async function(now){var P=PSP;if(!P)return;clearTimeout(P.t);
+ try{var j=await svc({action:'paycheck',ref:P.ref});
+  if(j.status==='success'){PSP=null;if(P.self)MYP.push({code:P.ref,a:P.a,dt:new Date().toISOString().slice(0,10),cs:P.cs,at:new Date().toISOString(),by:'Paystack M-Pesa'});
+   $e('v').innerHTML='<div class="mvw"><div class="card" style="border-left:6px solid #0b6b3a;text-align:center"><div style="font-size:42px">✅</div><h2 style="color:#0b6b3a;margin:4px 0">Payment received</h2><div style="font-size:16px;line-height:1.6">KES <b>'+n0(P.a)+'</b>'+(j.name?' for <b>'+esc(j.name)+'</b>':'')+'.<br>Thank you for standing with the family.</div><div class="mu" style="margin-top:8px">It is already recorded for the welfare group.</div>'
+    +'<div class="row" style="justify-content:center;margin-top:12px"><button class="p" onclick="repBack()">Done</button><button onclick="payNow(\'other\')">Pay for another member</button></div></div></div>';return}
+  if(j.status==='failed'||j.status==='check'){PSP=null;$e('v').innerHTML='<div class="mvw"><div class="card" style="border-left:6px solid #b42318;text-align:center"><h2 class="bad" style="margin:4px 0">Payment not completed</h2><div style="font-size:15px">'+esc(j.note||'M-Pesa did not complete the payment.')+'</div><div class="mu" style="margin-top:6px">No money was taken. You can try again.</div>'
+   +'<div class="row" style="justify-content:center;margin-top:12px"><button class="p" onclick="payNow(\''+(P.self?'self':'other')+'\')">Try again</button><button onclick="repBack()">Close</button></div></div></div>';return}}
+ catch(_){}
+ var s=$e('y_s'),w=Date.now()-P.t0;if(s)s.textContent=w>200000?'Still waiting. If you paid, it will be recorded by itself within a few minutes – you can close this page.':'Waiting for M-Pesa… ('+Math.round(w/1000)+'s)';
+ if(w<300000)P.t=setTimeout(payPoll,4000)};
 
 /* ---------- start: reopen a remembered login, otherwise show the login form ---------- */
 try{localStorage.removeItem(MK)}catch(_){}                         // the old access-code login is no longer used

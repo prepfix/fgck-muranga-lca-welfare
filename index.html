@@ -267,6 +267,7 @@ document.addEventListener('DOMContentLoaded',pxInst);
  <button class="gb" id="g_go">Sign in</button>
  <div class="gerr" id="g_e"></div>
  <button type="button" class="gsw" onclick="forgotView()">Forgot your PIN?</button>
+ <button type="button" class="gsw" onclick="aLoginView()" style="margin-top:2px">Admin sign-in (officials)</button>
  <p class="gnote">For registered members only. You stay signed in on this phone until you sign out. One phone per number. You will see only your own welfare records.</p>
 </div>
 
@@ -304,9 +305,9 @@ async function getData(){var r=await fetch('member-data.json',{cache:'no-cache'}
 async function svc(body){var u=(function(){try{return localStorage.getItem('pwt_svc')||''}catch(_){return ''}})();if(!u)throw 'nosvc';
  var r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'});return r.json()}
 function saved(){try{return JSON.parse(localStorage.getItem(SK)||'null')}catch(_){return null}}
-function forget(msg){try{localStorage.removeItem(SK);localStorage.removeItem('pwt_cache')}catch(_){}window.MEM=null;ADM=null;gate.style.display='flex';$e('v').innerHTML='';$e('g_e').textContent=msg||''}
+function forget(msg){try{localStorage.removeItem(SK);localStorage.removeItem('pwt_cache')}catch(_){}window.MEM=null;ADM=ADMA||null;gate.style.display='flex';$e('v').innerHTML='';$e('g_e').textContent=msg||''}
 async function show(S,D){var ent=D.e[S.id];if(!ent)throw 'norec';var x=await dec(await rawKey(S.k),ent),g=await dec(await rawKey(S.gk),D.g);
- ADM=null;if(x.ak&&D.a){try{ADM=await dec(await rawKey(x.ak),D.a);ADM.at=D.at}catch(_){ADM=null}}
+ ADM=null;if(x.ak&&D.a){try{ADM=await dec(await rawKey(x.ak),D.a);ADM.at=D.at}catch(_){ADM=null}}if(!ADM&&ADMA)ADM=ADMA;
  try{localStorage.setItem('pwt_cache',JSON.stringify({r:x.r,g:g,at:D.at,adm:ADM}))}catch(_){}
  window.MEM=S;gate.style.display='none';memView(x.r,g,D.at);loadMyPays()}
 // SIGN IN: the registered number + a PIN the member makes. One sign-in per number (the service refuses another phone).
@@ -328,7 +329,7 @@ async function memLogin(){if(busy)return;
 $e('g_go').onclick=memLogin;$e('g_u2').onkeydown=function(ev){if(ev.key==='Enter')memLogin()};
 // OPEN: the saved sign-in opens straight away (offline too); online, the service confirms this phone is still signed in
 async function reopen(){var S=saved();if(!S)return false;
- try{var c=JSON.parse(localStorage.getItem('pwt_cache')||'null');if(c){window.MEM=S;ADM=c.adm||null;gate.style.display='none';memView(c.r,c.g,c.at)}}catch(_){}
+ try{var c=JSON.parse(localStorage.getItem('pwt_cache')||'null');if(c){window.MEM=S;ADM=c.adm||ADMA||null;gate.style.display='none';memView(c.r,c.g,c.at)}}catch(_){}
  try{var D=await getData(),j=await svc({action:'check',ph:S.ph,did:DID});
   if(j.error==='signed-out'){forget('You were signed out by the welfare treasurer. Sign in again with your number and a new PIN.');return true}
   if(j.ok){S.id=j.id;S.k=j.k;S.gk=j.gk;if(j.word!=null)S.w=j.word?1:0;try{localStorage.setItem(SK,JSON.stringify(S))}catch(_){}await show(S,D)}}
@@ -481,13 +482,13 @@ var A={t:'case',c:-1,f:'all',q:''},ADM=null,MYR=null;
 var ST={P:['Paid','Paid'],T:['Part','Part paid'],N:['Unpaid','Not paid'],B:['Bereaved','Bereaved'],R:['Rep','Reported']};
 function admBar(){return ADM?'<div class="card" style="border-left:6px solid #b54708;background:#fff8ec;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b style="color:#9a5b00">Admin</b><div class="mu">See every member\'s contributions</div></div><button class="p" onclick="admOpen()">Open admin view</button></div>':''}
 window.admOpen=function(){if(!ADM)return;if(A.c<0)A.c=ADM.cases.length-1;VIEW='adm';admView();admLive()};
-async function admLive(){var S=saved();if(!S)return;try{var j=await svc({action:'allpays',ph:S.ph,did:DID});if(j&&j.pays){ADM.live=j.pays;ADM.liveAt=new Date().toISOString();if(VIEW==='adm')admView()}}catch(_){}}
+async function admLive(){var S=saved(),T=ADMC;if(!S&&!T)return;try{var j=await svc(T?{action:'allpays',tok:T.tok}:{action:'allpays',ph:S.ph,did:DID});if(T&&j&&j.error==='signed-out'){aForget(AERR['signed-out']);return}if(j&&j.pays){ADM.live=j.pays;ADM.liveAt=new Date().toISOString();if(VIEW==='adm')admView()}}catch(_){}}
 function caseOfRep(p){var C=ADM.cases;for(var i=0;i<C.length;i++)if(C[i].id==p.cs)return i;var k=C.length-1;for(var j=C.length-1;j>=0;j--){if(!C[j].at||C[j].at<=p.at){k=j;break}}return k}
 // reports made in the app that the toolkit has not taken in yet: family index -> reports, for case k
 function liveFor(k){var pc={},M={};ADM.pay.forEach(function(p){pc[p.r]=1});
  (ADM.live||[]).forEach(function(p){if(pc[p.code]||caseOfRep(p)!==k)return;ADM.fam.forEach(function(d,i){if((d.ids||[]).indexOf(p.id)>=0)(M[i]=M[i]||[]).push(p)})});return M}
 function stOf(o,LV){var L=LV[o.i];return (o.x[0]=='N'||o.x[0]=='T')&&L?(L.some(function(p){return /^Paystack/.test(p.by||'')})?'P':'R'):o.x[0]}
-window.admBack=function(){VIEW='';if(MYR)memView(MYR.r,MYR.g,MYR.at)};
+window.admBack=function(){VIEW='';if(MYR&&window.MEM)memView(MYR.r,MYR.g,MYR.at);else if(saved())reopen()};
 window.admTab=function(t){A.t=t;A.q='';A.f='all';admView()};
 window.admSet=function(k,v){A[k]=v;if(k==='q'){var l=$e('al');if(l)l.innerHTML=admList();return}admView()};
 window.admFam=function(i){var d=ADM.fam[i],o=$e('af'+i),w=$e('afr'+i);if(!o)return;if(w.style.display!=='none'){w.style.display='none';return}w.style.display='';
@@ -524,12 +525,12 @@ function admView(){var C=ADM.cases,v=$e('v'),k=A.c,c=C[k];
  else if(A.t==='fam')head='<div class="row" style="margin:0 0 8px"><select onchange="admSet(\'f\',this.value)"><option value="all">All families</option><option value="O" '+(A.f=='O'?'selected':'')+'>Owing only</option></select>';
  else head='<div class="row" style="margin:0 0 8px"><select onchange="admSet(\'f\',this.value)"><option value="all">All payments</option><option value="U" '+(A.f=='U'?'selected':'')+'>Not yet credited</option><option value="A" '+(A.f=='A'?'selected':'')+'>Reported, awaiting bank</option></select>';
  head+='<input placeholder="Search name or unit" value="'+esc(A.q)+'" oninput="admSet(\'q\',this.value)" style="flex:1;min-width:150px"></div>';
- v.innerHTML='<div class="mvw"><div class="card mwel" style="border-left:6px solid #b54708"><div class="row" style="justify-content:space-between;margin:0"><div><div class="mu">Admin view</div><h2>All members\' contributions</h2><div class="mu">'+ADM.fam.length+' families &amp; individuals'+(ADM.liveAt?' · live reports '+esc(new Date(ADM.liveAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})):'')+(ADM.at?' · as at '+esc(new Date(ADM.at).toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'})):'')+'</div></div>'
-  +'<div class="row noprint" style="margin:0"><button onclick="admBack()">My records</button><button onclick="mRefresh()">Refresh</button></div></div></div>'
+ v.innerHTML='<div class="mvw"><div class="card mwel" style="border-left:6px solid #b54708"><div class="row" style="justify-content:space-between;margin:0"><div><div class="mu">Admin view'+(ADMC?' \u00b7 signed in as <b>'+esc(ADMC.u)+'</b>':'')+'</div><h2>All members\' contributions</h2><div class="mu">'+ADM.fam.length+' families &amp; individuals'+(ADM.liveAt?' · live reports '+esc(new Date(ADM.liveAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})):'')+(ADM.at?' · as at '+esc(new Date(ADM.at).toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'})):'')+'</div></div>'
+  +'<div class="row noprint" style="margin:0">'+(saved()?'<button onclick="admBack()">My records</button>':'')+'<button onclick="'+(ADMC?'aReopen()':'mRefresh()')+'">Refresh</button>'+(ADMC?'<button onclick="aLogout()">Sign out</button>':'')+'</div></div></div>'
   +'<div class="kp"><div>Total collected<b>KES '+fmt(col)+'</b></div><div>Outstanding<b class="bad">KES '+fmt(owe)+'</b></div><div>Cases<b>'+C.length+'</b></div></div>'
   +'<div class="row noprint" style="margin:0 0 10px">'+tb('case','By case')+tb('fam','Families')+tb('pay','Payments received')+'</div>'
   +'<div class="card sc">'+head+'<div id="al">'+admList()+'</div>'+(A.t!='pay'?'<div class="mu" style="margin-top:6px">Tap a family to see every case.</div>':'')+'</div>'
-  +'<p class="mu">Private: only the welfare officials chosen by the treasurer can open this view. Please do not share screenshots of it.</p></div>';
+  +'<p class="mu">Private: only the welfare officials given admin access by the treasurer can open this view. Please do not share screenshots of it.</p></div>';
  document.querySelector('main').scrollTop=0}
 
 // printable paid / not paid lists for the chosen case (Chrome: Share/Print > Save as PDF)
@@ -669,9 +670,45 @@ window.forgotSave=async function(){if(busy)return;var e=$e('a_e'),p=wn($e('a_ph'
  catch(err){e.textContent=WERR[err]||(err==='nodata'?'Member records could not be loaded. Connect to the internet and try again.':'Could not reset the PIN. Check the internet and try again.')}
  finally{busy=false;var b=$e('a_go');if(b)b.disabled=false}};
 
+
+/* ---------- admin sign-in with a username and password (made by the treasurer): the whole data on any phone ---------- */
+var AK='pwt_admin',ADMC=null,ADMA=null;
+var AERR={'wrong-login':'The username or the password is not right.','too-many':'Too many wrong tries. Wait an hour and try again.','signed-out':'This admin sign-in was removed or its password changed. Ask the treasurer.',
+ 'not-ready':'The admin view is not ready yet. Ask the treasurer to update the members’ app.','no-admin':'The admin view is not ready yet. Ask the treasurer to update the members’ app.','nosvc':'The members’ app is not ready yet. Please tell the welfare treasurer.','nodata':'Records could not be loaded. Connect to the internet and try again.'};
+function asaved(){try{return JSON.parse(localStorage.getItem(AK)||'null')}catch(_){return null}}
+async function aHash(u,pw){return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pwa|'+u+'|'+pw)))).slice(0,32)}
+window.aLoginView=function(){if(asaved()){aReopen();return}VIEW='alog';
+ frm('Admin sign-in','<div class="mu" style="margin-bottom:6px">For welfare officials with an admin username and password from the treasurer. You will see every member’s contributions.</div>'
+ +'<label class="gl">Username</label><input class="gi" id="a_un" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. treasurer">'
+ +'<label class="gl">Password</label><input class="gi" id="a_pw" type="password" autocomplete="current-password" placeholder="Password">','Sign in as admin','aLogin()');
+ $e('a_pw').onkeydown=function(ev){if(ev.key==='Enter')aLogin()}};
+window.aLogin=async function(){if(busy)return;var e=$e('a_e'),u=$e('a_un').value.trim().toLowerCase(),pw=$e('a_pw').value;
+ if(!u||!pw){e.textContent='Type the username and the password.';return}
+ if(!(window.crypto&&crypto.subtle)){e.textContent='This browser cannot open the records. Open the app in Chrome.';return}
+ busy=true;$e('a_go').disabled=true;e.textContent='Signing in…';
+ try{var D=await getData(),j=await svc({action:'alogin',u:u,h:await aHash(u,pw),plat:PLAT});if(j.error)throw j.error;
+  var A2={u:j.u||u,tok:j.tok,ak:j.ak};await aShow(A2,D);try{localStorage.setItem(AK,JSON.stringify(A2))}catch(_){}e.textContent=''}
+ catch(err){e.textContent=AERR[err]||'Could not sign in. Check the internet and try again.';ADMC=null}
+ finally{busy=false;var b=$e('a_go');if(b)b.disabled=false}};
+async function aShow(A2,D){if(!D.a)throw 'no-admin';var x;try{x=await dec(await rawKey(A2.ak),D.a)}catch(_){throw 'signed-out'}
+ x.at=D.at;ADMA=x;ADM=x;ADMC=A2;try{localStorage.setItem('pwt_acache',JSON.stringify(x))}catch(_){}
+ gate.style.display='none';if(A.c<0||A.c>=x.cases.length)A.c=x.cases.length-1;if(VIEW!=='pdf'){VIEW='adm';admView()}admLive()}
+// opening the app again: the saved admin sign-in opens at once (offline too); online, the service confirms it is still valid
+async function aReopen(){var A2=asaved();if(!A2)return false;ADMC=A2;
+ try{var c=JSON.parse(localStorage.getItem('pwt_acache')||'null');if(c&&!ADMA){ADMA=c;ADM=c;gate.style.display='none';if(A.c<0)A.c=c.cases.length-1;VIEW='adm';admView()}}catch(_){}
+ try{var j=await svc({action:'acheck',tok:A2.tok});
+  if(j.error==='signed-out'){aForget(AERR['signed-out']);return true}
+  if(j.ok){A2.ak=j.ak;try{localStorage.setItem(AK,JSON.stringify(A2))}catch(_){}var D=await getData();await aShow(A2,D)}}
+ catch(err){if(err==='signed-out'){aForget(AERR['signed-out']);return true}if(!ADMA)aForget('Connect to the internet to open the admin view.')}
+ return true}
+function aForget(msg){try{localStorage.removeItem(AK);localStorage.removeItem('pwt_acache')}catch(_){}ADMC=null;ADMA=null;ADM=null;
+ if(saved()){reopen();if(msg)setTimeout(function(){alert(msg)},50)}else{VIEW='';$e('v').innerHTML='';gate.style.display='flex';$e('g_e').textContent=msg||''}}
+window.aLogout=function(){if(!confirm('Sign out of the admin view on this phone?'))return;var A2=asaved();
+ if(A2)svc({action:'alogout',tok:A2.tok}).catch(function(){});aForget('You have signed out of the admin view.')};
+
 /* ---------- start: reopen a remembered login, otherwise show the login form ---------- */
 try{localStorage.removeItem(MK)}catch(_){}                         // the old access-code login is no longer used
-reopen();
+if(asaved())aReopen();else reopen();
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
 </script>

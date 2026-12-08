@@ -260,14 +260,13 @@ document.addEventListener('DOMContentLoaded',pxInst);
 <h1>Prepfix Welfare Toolkit</h1>
 <div class="gsub">FGCK Murang'a Town LCA Welfare Group</div>
 <div class="instbox" id="inst_gate"></div>
-<div id="g_pub"></div>
 <div id="g_mem" style="margin-top:14px">
  <label class="gl" for="g_p">Phone number (the one the welfare group registered)</label><input class="gi" id="g_p" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 0712 345 678">
  <label class="gl" for="g_u">Your PIN (4 numbers) – make one if you have none</label><input class="gi" id="g_u" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 numbers">
  <label class="gl" for="g_u2">Type the PIN again</label><input class="gi" id="g_u2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 numbers">
  <button class="gb" id="g_go">Sign in</button>
  <div class="gerr" id="g_e"></div>
- <button class="gb" type="button" style="background:#fff;color:#0b6b3a;border:2px solid #0b6b3a;margin-top:10px" onclick="repView('other')">Pay for a member (no sign-in needed)</button>
+ <button type="button" class="gsw" onclick="forgotView()">Forgot your PIN?</button>
  <p class="gnote">For registered members only. You stay signed in on this phone until you sign out. One phone per number. You will see only your own welfare records.</p>
 </div>
 
@@ -320,7 +319,7 @@ async function memLogin(){if(busy)return;
  busy=true;e.textContent='Signing in…';$e('g_go').disabled=true;
  try{var D=await getData(),ph=await phc(p),j=await svc({action:'join',ph:ph,pin:pin,did:DID,plat:PLAT});
   if(j.error)throw j.error;
-  var S={p:p,ph:ph,id:j.id,k:j.k,gk:j.gk};try{localStorage.setItem(SK,JSON.stringify(S));navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
+  var S={p:p,ph:ph,id:j.id,k:j.k,gk:j.gk,w:j.word?1:0};try{localStorage.setItem(SK,JSON.stringify(S));navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
   e.textContent='';await show(S,D)}
  catch(err){e.textContent=err==='nodata'?'Member records could not be loaded. Connect to the internet and try again.':err==='nosvc'?'The members’ app is not ready yet. Please tell the welfare treasurer.'
   :err==='no-match'?'This number is not registered with the welfare group. Check it, or ask the treasurer.':err==='in-use'?'This number is already signed in on another phone. If that is not you, tell the treasurer – they will remove that sign-in.'
@@ -332,7 +331,7 @@ async function reopen(){var S=saved();if(!S)return false;
  try{var c=JSON.parse(localStorage.getItem('pwt_cache')||'null');if(c){window.MEM=S;ADM=c.adm||null;gate.style.display='none';memView(c.r,c.g,c.at)}}catch(_){}
  try{var D=await getData(),j=await svc({action:'check',ph:S.ph,did:DID});
   if(j.error==='signed-out'){forget('You were signed out by the welfare treasurer. Sign in again with your number and a new PIN.');return true}
-  if(j.ok){S.id=j.id;S.k=j.k;S.gk=j.gk;try{localStorage.setItem(SK,JSON.stringify(S))}catch(_){}await show(S,D)}}
+  if(j.ok){S.id=j.id;S.k=j.k;S.gk=j.gk;if(j.word!=null)S.w=j.word?1:0;try{localStorage.setItem(SK,JSON.stringify(S))}catch(_){}await show(S,D)}}
  catch(err){if(!window.MEM)forget('Connect to the internet to open your records.')}
  return true}
 window.mRefresh=function(){reopen()};
@@ -389,12 +388,12 @@ function memView(r,g,at){MYR={r:r,g:g,at:at};VIEW='';
  var v=$e('v');v.style.maxWidth='860px';
  v.innerHTML='<div class="mvw"><div class="card mwel"><div class="row" style="justify-content:space-between;margin:0"><div><div class="mu">Welcome</div><h2>'+who+'</h2><div class="mu">Unit '+esc(r.u)+' · '+(r.fam?'Family (couple counted as one)':'Individual')+(asat?' · Records as at '+esc(asat):'')+'</div></div>'
   +'<div class="row noprint" style="margin:0"><button onclick="mRefresh()">Refresh</button><button onclick="print()">Print</button><button onclick="mLogout()">Sign out</button></div></div></div>'
-  +admBar()+payCard(r,g)+big
+  +admBar()+(saved()&&!saved().w?acctCard():'')+payCard(r,g)+big
   +'<div class="kp"><div>Total contributed<b>KES '+fmt(r.tot)+'</b></div><div>Cases contributed to<b>'+r.cnt+' of '+r.due+'</b></div><div>Outstanding<b class="'+(r.out?'bad':'')+'">KES '+fmt(r.out)+'</b></div><div>Registration fee<b style="font-size:15px">'+fee+'</b></div></div>'
   +pay
   +'<div class="card sc"><b>My contributions per case</b><table style="margin-top:6px"><tr><th>Case</th><th class="r">Expected</th><th class="r">Paid</th><th class="r">Balance</th><th>Status</th></tr>'+rows
   +'<tr><td><b>Total</b></td><td class="r"><b>'+fmt(r.rows.reduce(function(a,x){return a+x.e},0))+'</b></td><td class="r"><b>'+fmt(r.tot)+'</b></td><td class="r '+(r.out?'bad':'')+'"><b>'+(r.out?fmt(r.out):'-')+'</b></td><td></td></tr></table></div>'
-  +txCard(r)+'<div class="card"><b>My details</b></div>'+ppl+grp
+  +txCard(r)+(saved()&&saved().w?acctCard():'')+'<div class="card"><b>My details</b></div>'+ppl+grp
   +'<p class="mu">Only you can see this page. Bereaved families are exempt from their own case. If anything here looks wrong, contact the welfare treasurer.</p></div>';
  document.querySelector('main').scrollTop=0}
 
@@ -622,9 +621,56 @@ window.payPoll=async function(now){var P=PSP;if(!P)return;clearTimeout(P.t);
  var s=$e('y_s'),w=Date.now()-P.t0;if(s)s.textContent=w>200000?'Still waiting. If you paid, it will be recorded by itself within a few minutes – you can close this page.':'Waiting for M-Pesa… ('+Math.round(w/1000)+'s)';
  if(w<300000)P.t=setTimeout(payPoll,4000)};
 
+
+/* ---------- my PIN and secret word: change the PIN, or reset a forgotten one with the secret word (no one else needed) ---------- */
+var WERR={'wrong-pin':'That PIN is not right.','wrong-word':'That secret word is not right.','no-word':'No secret word was set for this number, so the PIN cannot be reset here. Ask the welfare treasurer to reset your sign-in (Member portal > Who is signed in), then sign in again and make a new PIN.',
+ 'need-pin':'Make a new PIN of 4 numbers.','short-word':'The secret word must have at least 3 letters.','too-many':'Too many tries. Wait an hour and try again.','no-match':'This number is not registered with the welfare group.','signed-out':'You were signed out. Sign in again.'};
+function acctCard(){var S=saved()||{};
+ return (S.w?'':'<div class="card" style="border-left:6px solid #b54708;background:#fff8ec"><b style="color:#9a5b00">Set your secret word</b><div class="mu" style="margin:4px 0 6px">If you ever forget your PIN, your secret word lets you make a new one yourself. Choose a word or short phrase only you know (for example a place or a name), and remember it.</div>'
+   +'<input class="gi" id="w_new" type="text" autocomplete="off" placeholder="Your secret word"><button class="p" style="margin-top:8px" onclick="wordSave(1)">Save secret word</button><div class="gerr" id="w_e"></div></div>')
+  +'<div class="card noprint"><b>My PIN</b><div class="row" style="margin:8px 0 0"><button onclick="pinView()">Change my PIN</button><button onclick="wordView()">'+(S.w?'Change my secret word':'Set my secret word')+'</button></div></div>'}
+function frm(title,body,go,fn){$e('v').innerHTML='<div class="mvw"><div class="card"><div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">'+title+'</h2><button onclick="acctBack()">Back</button></div></div><div class="card">'+body
+ +'<button class="p" id="a_go" style="width:100%;font-size:17px;padding:13px;margin-top:12px" onclick="'+fn+'">'+go+'</button><div class="gerr" id="a_e"></div></div></div>';gate.style.display='none';document.querySelector('main').scrollTop=0}
+function pinIn(id,l){return '<label class="gl">'+l+'</label><input class="gi" id="'+id+'" type="password" inputmode="numeric" maxlength="4" placeholder="4 numbers">'}
+window.acctBack=function(){VIEW='';if(MYR&&window.MEM)memView(MYR.r,MYR.g,MYR.at);else{$e('v').innerHTML='';gate.style.display='flex'}};
+window.pinView=function(){VIEW='acct';var S=saved()||{};frm('Change my PIN',pinIn('a_old','My current PIN')
+ +(S.w?'<div class="mu" style="margin:6px 0">Forgot your current PIN? Type your secret word instead:</div><input class="gi" id="a_word" type="text" autocomplete="off" placeholder="Secret word (only if you forgot the PIN)">':'')
+ +pinIn('a_p1','New PIN')+pinIn('a_p2','Type the new PIN again'),'Change PIN','pinSave()')};
+window.pinSave=async function(){if(busy)return;var e=$e('a_e'),S=saved(),o=$e('a_old').value.replace(/\D/g,''),w=$e('a_word')?$e('a_word').value.trim():'',p1=$e('a_p1').value.replace(/\D/g,''),p2=$e('a_p2').value.replace(/\D/g,'');
+ if(!S){e.textContent='Sign in first.';return}
+ if(o.length!==4&&!w){e.textContent='Type your current PIN'+(S.w?' (or your secret word)':'')+'.';return}
+ if(p1.length!==4){e.textContent=WERR['need-pin'];return}if(p1!==p2){e.textContent='The two new PINs are not the same.';return}
+ busy=true;$e('a_go').disabled=true;e.textContent='Saving…';
+ try{var j=await svc({action:'chpin',ph:S.ph,did:DID,old:o,word:o.length===4?'':w,pin:p1});if(j.error)throw j.error;
+  $e('v').innerHTML='<div class="mvw"><div class="card" style="border-left:6px solid #0b6b3a;text-align:center"><h2 style="color:#0b6b3a">✔ PIN changed</h2><div>Use your new PIN from now on. Keep it private.</div><button class="p" style="margin-top:12px" onclick="acctBack()">Done</button></div></div>'}
+ catch(err){e.textContent=WERR[err]||'Could not save. Check the internet and try again.'}finally{busy=false;var b=$e('a_go');if(b)b.disabled=false}};
+window.wordView=function(){VIEW='acct';var S=saved()||{};frm(S.w?'Change my secret word':'Set my secret word','<div class="mu" style="margin-bottom:6px">Your secret word lets you make a new PIN yourself if you forget it. Choose a word or short phrase only you know. Capital letters and spaces do not matter.</div>'
+ +(S.w?pinIn('a_pin','My PIN'):'')+'<label class="gl">Secret word</label><input class="gi" id="a_w" type="text" autocomplete="off" placeholder="e.g. a place or a name only you know">','Save secret word','wordSave()')};
+window.wordSave=async function(quick){if(busy)return;var S=saved(),e=$e(quick?'w_e':'a_e'),w=$e(quick?'w_new':'a_w').value.trim(),pin=!quick&&$e('a_pin')?$e('a_pin').value.replace(/\D/g,''):'';
+ if(!S){e.textContent='Sign in first.';return}
+ if(w.replace(/[^A-Za-z0-9]/g,'').length<3){e.textContent=WERR['short-word'];return}
+ busy=true;e.textContent='Saving…';
+ try{var j=await svc({action:'setword',ph:S.ph,did:DID,word:w,pin:pin});if(j.error)throw j.error;S.w=1;try{localStorage.setItem(SK,JSON.stringify(S))}catch(_){}
+  if(quick){if(MYR)memView(MYR.r,MYR.g,MYR.at)}else $e('v').innerHTML='<div class="mvw"><div class="card" style="border-left:6px solid #0b6b3a;text-align:center"><h2 style="color:#0b6b3a">✔ Secret word saved</h2><div>Remember it: you need it only if you forget your PIN.</div><button class="p" style="margin-top:12px" onclick="acctBack()">Done</button></div></div>'}
+ catch(err){e.textContent=WERR[err]||'Could not save. Check the internet and try again.'}finally{busy=false}};
+// forgotten PIN, from the sign-in page: registered number + secret word + a new PIN; this phone is then signed in
+window.forgotView=function(){VIEW='acct';frm('Forgot my PIN','<div class="mu" style="margin-bottom:6px">Type your registered phone number and your secret word, then make a new PIN. You will be signed in on this phone.</div>'
+ +'<label class="gl">Registered phone number</label><input class="gi" id="a_ph" type="tel" inputmode="tel" placeholder="e.g. 0712 345 678">'
+ +'<label class="gl">Secret word</label><input class="gi" id="a_w" type="text" autocomplete="off" placeholder="The secret word you chose">'
+ +pinIn('a_p1','New PIN')+pinIn('a_p2','Type the new PIN again'),'Make my new PIN','forgotSave()')};
+window.forgotSave=async function(){if(busy)return;var e=$e('a_e'),p=wn($e('a_ph').value),w=$e('a_w').value.trim(),p1=$e('a_p1').value.replace(/\D/g,''),p2=$e('a_p2').value.replace(/\D/g,'');
+ if(!p){e.textContent='Enter a valid phone number, for example 0712 345 678.';return}
+ if(!w){e.textContent='Type your secret word.';return}
+ if(p1.length!==4){e.textContent=WERR['need-pin'];return}if(p1!==p2){e.textContent='The two new PINs are not the same.';return}
+ busy=true;$e('a_go').disabled=true;e.textContent='Checking…';
+ try{var D=await getData(),ph=await phc(p),j=await svc({action:'resetpin',ph:ph,word:w,pin:p1,did:DID,plat:PLAT});if(j.error)throw j.error;
+  var S={p:p,ph:ph,id:j.id,k:j.k,gk:j.gk,w:j.word?1:0};try{localStorage.setItem(SK,JSON.stringify(S))}catch(_){}
+  busy=false;await show(S,D)}
+ catch(err){e.textContent=WERR[err]||(err==='nodata'?'Member records could not be loaded. Connect to the internet and try again.':'Could not reset the PIN. Check the internet and try again.')}
+ finally{busy=false;var b=$e('a_go');if(b)b.disabled=false}};
+
 /* ---------- start: reopen a remembered login, otherwise show the login form ---------- */
 try{localStorage.removeItem(MK)}catch(_){}                         // the old access-code login is no longer used
-getData().then(function(D){pubRender(D.pub)}).catch(function(){pubRender(null)});
 reopen();
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 })();

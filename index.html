@@ -519,7 +519,7 @@ function admView(){if(A.m!=null&&ADM.fam[A.m])return memRec();var foc=document.a
   var LV=liveFor(k),rp=due.filter(function(d){var i=ADM.fam.indexOf(d);return (d.cs[k][0]=='N'||d.cs[k][0]=='T')&&LV[i]}).length;pd+=rp;pt=due.filter(function(d){var i=ADM.fam.indexOf(d);return d.cs[k][0]=='T'&&!LV[i]}).length;
   head='<div class="row" style="margin:0 0 8px"><select style="flex:1" onchange="admSet(\'c\',+this.value)">'+C.map(function(x,i){return '<option value="'+i+'" '+(i==k?'selected':'')+'>'+esc(x.n)+'</option>'}).join('')+'</select></div>'
    +(c.dd?'<div style="font-weight:700;margin:0 0 8px">Pay by '+esc(dueStr(c.dd,1))+'</div>':'')
-   +'<div class="row noprint" style="margin:0 0 8px"><button class="p" onclick="admPdf()">Paid / not paid (PDF)</button><button onclick="admLive()">↻ Latest reports</button></div>'
+   +'<div class="row noprint" style="margin:0 0 8px"><button class="p" onclick="admPdf()">Paid / not paid (PDF)</button><button onclick="waView()" style="background:#25d366;color:#fff;border-color:#25d366">WhatsApp members with balances</button><button onclick="admLive()">↻ Latest reports</button></div>'
    +'<div class="kp"><div>Received<b>KES '+fmt(c.raw!=null?c.raw:c.col)+'</b>'+(c.ex?'+ KES '+fmt(c.ex)+' non-members':'')+'</div><div>Counted for this case<b>KES '+fmt(c.col)+'</b>'+(c.raw!=null&&c.raw!=c.col?(c.raw>c.col?'the rest paid earlier cases':'includes extras from later payments'):'')+'</div><div>Paid<b>'+pd+' of '+due.length+'</b>'+(rp?rp+' reported in the app':'')+(pt?(rp?' · ':'')+pt+' part paid':'')+'</div><div>Not paid<b class="bad">'+(due.length-pd-pt)+'</b></div></div>'
    +'<div class="row" style="margin:0 0 8px"><select onchange="admSet(\'f\',this.value)">'+[['all','Everyone'],['P','Paid'],['N','Not paid / part paid'],['B','Bereaved']].map(function(o){return '<option value="'+o[0]+'" '+(A.f==o[0]?'selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'}
  else if(A.t==='fam')head='<div class="row" style="margin:0 0 8px"><select onchange="admSet(\'f\',this.value)"><option value="all">All families</option><option value="O" '+(A.f=='O'?'selected':'')+'>Owing only</option></select>';
@@ -745,6 +745,55 @@ function aForget(msg){try{localStorage.removeItem(AK);localStorage.removeItem('p
  if(saved()){reopen();if(msg)setTimeout(function(){alert(msg)},50)}else{VIEW='';$e('v').innerHTML='';gate.style.display='flex';$e('g_e').textContent=msg||''}}
 window.aLogout=function(){if(!confirm('Sign out of the admin view on this phone?'))return;var A2=asaved();
  if(A2)svc({action:'alogout',tok:A2.tok}).catch(function(){});aForget('You have signed out of the admin view.')};
+
+/* ---------- admin: WhatsApp reminders to every family that still owes (one tap per member; WhatsApp opens with the message ready) ---------- */
+var WAK='pwt_wsent',WATPL="Hello {name}, greetings from FGCK Murang'a Town LCA Welfare Group. 🙏\n\nOur records show an outstanding welfare contribution of *KES {amount}*:\n{cases}\n\nKindly pay via Paybill {paybill}, Account: *{account}*.\nIf you have already paid, please ignore this message or reply and we will check. Thank you, God bless you.";
+function waSent(){try{return JSON.parse(localStorage.getItem(WAK)||'{}')||{}}catch(_){return{}}}
+function waList(){var C=ADM.cases,LV=C.map(function(c,k){return liveFor(k)});
+ return ADM.fam.map(function(d,i){var rows=[];C.forEach(function(c,k){var x=d.cs[k];if(!x||x[0]=='B')return;
+   var rep=(LV[k][i]||[]).reduce(function(a,p){return a+p.a},0),bal=Math.max(0,(x[2]||c.a)-x[1]-rep);if(bal>0)rows.push({n:c.n,b:bal})});
+  if(!rows.length)return null;var ph=(d.p||[]).map(wn).filter(Boolean)[0]||'';
+  return{i:i,key:(d.u?'u'+d.u:'n'+d.n)+'|'+rows.reduce(function(a,r){return a+r.b},0),d:d,rows:rows,amt:rows.reduce(function(a,r){return a+r.b},0),ph:ph,
+   first:String(d.n||'member').split(/\s*&\s*/).map(function(n){return n.trim().split(/\s+/)[0]}).join(' & ')}}).filter(Boolean)}
+function waMsg(x){var pb=(PUB&&PUB.pb)||PB,acc=(PUB&&PUB.acc)||PACC;
+ return WATPL.replace(/\{name\}/g,x.first).replace(/\{amount\}/g,n0(x.amt)).replace(/\{cases\}/g,x.rows.map(function(r){return '• '+r.n+': KES '+n0(r.b)}).join('\n')).replace(/\{paybill\}/g,pb).replace(/\{account\}/g,acc)}
+window.waView=function(){VIEW='wa';var L=waList(),R=waSent(),done=L.filter(function(x){return R[x.key]}).length,nonum=L.filter(function(x){return !x.ph}).length;
+ var dt=function(t){return new Date(t).toLocaleDateString('en-KE',{day:'numeric',month:'short'})};
+ $e('v').innerHTML='<div class="mvw"><div class="card" style="border-left:6px solid #25d366"><div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">WhatsApp reminders</h2><button onclick="VIEW=\'adm\';admView()">Back</button></div>'
+  +'<div class="mu" style="margin-top:4px">Every family that still owes, with what they owe for each case. Press a button: WhatsApp opens with the message ready – press Send in WhatsApp, then come back here for the next one. Payments reported in the app are already subtracted.</div></div>'
+  +'<div class="kp"><div>Families owing<b>'+L.length+'</b></div><div>Total owed<b class="bad">KES '+fmt(L.reduce(function(a,x){return a+x.amt},0))+'</b></div><div>Reminded<b>'+done+' of '+L.length+'</b></div></div>'
+  +(L.length?'<div class="card"><div class="row" style="margin:0"><button class="p" style="font-size:16px;padding:11px 16px;background:#25d366;border-color:#25d366" onclick="waNext()">Send to next member →</button>'
+   +(done?'<button onclick="waReset()">Start again</button>':'')+'</div>'+(nonum?'<div class="mu bad" style="margin-top:6px">'+nonum+' famil'+(nonum==1?'y has':'ies have')+' no valid phone number – the treasurer can add it on the computer.</div>':'')+'</div>'
+   +'<div class="card sc"><table><tr><th>Unit</th><th>Member(s)</th><th class="r">Owes (KES)</th><th></th></tr>'+L.map(function(x){var r=R[x.key];
+    return '<tr><td>'+esc(x.d.u)+'</td><td><b>'+esc(x.d.n)+'</b><div class="mu" style="font-size:12px">'+x.rows.map(function(o){return esc(o.n)+': '+n0(o.b)}).join(' · ')+'</div></td><td class="r bad">'+fmt(x.amt)+'</td><td style="white-space:nowrap">'
+     +(x.ph?'<button class="xs'+(r?'':' p')+'" '+(r?'':'style="background:#25d366;border-color:#25d366"')+' onclick="waSend(\''+esc(x.key).replace(/'/g,"\\'")+'\')">'+(r?'Sent '+dt(r)+' ✓':'Send')+'</button>':'<span class="mu">No number</span>')+'</td></tr>'}).join('')+'</table></div>'
+  :'<div class="card"><b style="color:#0b6b3a">✔ Nobody owes anything – no reminders needed.</b></div>')
+  +'<div class="card"><b>The message</b><pre style="white-space:pre-wrap;font:inherit;background:#f6f8fb;border-radius:8px;padding:10px;margin:6px 0 0">'+esc(L.length?waMsg(L.filter(function(x){return x.ph})[0]||L[0]):WATPL)+'</pre></div></div>';
+ document.querySelector('main').scrollTop=0};
+window.waSend=function(key){var x=waList().filter(function(y){return y.key===key})[0];if(!x||!x.ph)return;
+ var R=waSent();R[key]=Date.now();try{localStorage.setItem(WAK,JSON.stringify(R))}catch(_){}
+ var m=document.querySelector('main'),t=m.scrollTop;window.open('https://wa.me/'+x.ph+'?text='+encodeURIComponent(waMsg(x)),'_blank');waView();m.scrollTop=t};
+window.waNext=function(){var R=waSent(),x=waList().filter(function(y){return y.ph&&!R[y.key]})[0];if(!x){alert('Everyone with a phone number has been reminded.');return}waSend(x.key)};
+window.waReset=function(){if(!confirm('Clear the "Sent" marks and start the reminders again?'))return;try{localStorage.removeItem(WAK)}catch(_){}waView()};
+
+/* ---------- phone Back button: from any inner page Back returns to the home screen; Back on the home screen closes the app ---------- */
+function atHome(){if(VIEW==='')return true;                                   // opening page, or the member's own record
+ if(VIEW==='adm'&&ADMC&&!(MYR&&window.MEM))return A.m==null&&A.t==='case';     // admin signed in with a username: the admin page is home
+ return false}
+function goHome(){
+ if(VIEW==='pdf'||VIEW==='adm'||VIEW==='wa'){A.m=null;A.t='case';A.q='';A.f='all';
+  if(ADMC&&!(MYR&&window.MEM)){VIEW='adm';admView()}else admBack();return}
+ if(VIEW==='rep'||VIEW==='pay'){repBack();return}
+ acctBack()}
+var BG=false,BSKIP=false;
+function backSync(){if(BSKIP)return;var h=atHome();
+ try{if(!h&&!BG){history.pushState({pwb:1},'');BG=true}
+  else if(h&&BG){BG=false;BSKIP=true;history.back()}}catch(_){}}
+window.addEventListener('popstate',function(){
+ if(BSKIP){BSKIP=false;backSync();return}
+ BG=false;if(!atHome()){try{goHome()}catch(_){}}
+ backSync()});
+new MutationObserver(function(){setTimeout(backSync,0)}).observe($e('v'),{childList:true});
 
 /* ---------- start: reopen a remembered login, otherwise show the login form ---------- */
 try{localStorage.removeItem(MK)}catch(_){}                         // the old access-code login is no longer used
